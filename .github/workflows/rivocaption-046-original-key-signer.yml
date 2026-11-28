@@ -1,0 +1,86 @@
+name: RivoCaption 0.4.6 code20 original-key signer
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: rivocaption-046-original-key-sign
+  cancel-in-progress: false
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RIVO_KEY_B64: ${{ secrets.RIVO_CORRECT_KEYSTORE_BASE64 }}
+      RIVO_KEY_PASS: ${{ secrets.RIVO_CORRECT_KEY_PASSWORD }}
+      SOURCE_SHA256: '96e41ece2e9fdb1a872858431e21f162218aac6a2e57b0ca07908b9205c7dd5a'
+      EXPECTED_KEY_SHA1: 'E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Fetch exact source-verified unsigned latest code20 AAB
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p unsigned-046 signed-046
+          gh release download rivocaption-v0.4.6-code20-unsigned-handoff --repo "$GITHUB_REPOSITORY" --dir unsigned-046
+          test -s unsigned-046/RivoCaption-0.4.6-UNSIGNED.aab
+          test -s unsigned-046/SOURCE-IDENTITY-046.txt
+          grep -Fx 'PACKAGE=com.rivocaption.editor' unsigned-046/SOURCE-IDENTITY-046.txt
+          grep -Fx 'VERSION_NAME=0.4.6' unsigned-046/SOURCE-IDENTITY-046.txt
+          grep -Fx 'VERSION_CODE=20' unsigned-046/SOURCE-IDENTITY-046.txt
+          grep -Fx 'SOURCE_BUILD_COMMIT=ef42b4ab6787cb45a6bfd0fb8553a4b1f6592442' unsigned-046/SOURCE-IDENTITY-046.txt
+          grep -Fx "AAB_SHA256=$SOURCE_SHA256" unsigned-046/SOURCE-IDENTITY-046.txt
+          test "$(stat -c%s unsigned-046/RivoCaption-0.4.6-UNSIGNED.aab)" -eq 58397446
+          echo "$SOURCE_SHA256  unsigned-046/RivoCaption-0.4.6-UNSIGNED.aab" | sha256sum --check
+          unzip -t unsigned-046/RivoCaption-0.4.6-UNSIGNED.aab | tail -n 2
+          unzip -Z1 unsigned-046/RivoCaption-0.4.6-UNSIGNED.aab | grep -Fx 'base/manifest/AndroidManifest.xml'
+          if jarsigner -verify unsigned-046/RivoCaption-0.4.6-UNSIGNED.aab 2>&1 | grep -Fq 'jar verified'; then
+            echo '::error::This source bundle is unexpectedly already signed; refusing double sign'; exit 1
+          fi
+      - name: Restore and verify existing original upload key
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${RIVO_KEY_B64:-}" && test -n "${RIVO_KEY_PASS:-}"
+          umask 077
+          printf %s "$RIVO_KEY_B64" | base64 --decode > "$RUNNER_TEMP/rivo-original.p12"
+          chmod 600 "$RUNNER_TEMP/rivo-original.p12"
+          keytool -list -v -alias key0 -storetype PKCS12 -keystore "$RUNNER_TEMP/rivo-original.p12" -storepass:env RIVO_KEY_PASS | grep -F "SHA1: $EXPECTED_KEY_SHA1"
+          echo ORIGINAL_UPLOAD_CERTIFICATE_SHA1_VERIFIED >> "$GITHUB_STEP_SUMMARY"
+      - name: Sign and independently verify release 0.4.6 code20
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp unsigned-046/RivoCaption-0.4.6-UNSIGNED.aab signed-046/RivoCaption-0.4.6-ORIGINAL-KEY-SIGNED.aab
+          jarsigner -keystore "$RUNNER_TEMP/rivo-original.p12" \
+            -storetype PKCS12 -storepass:env RIVO_KEY_PASS -keypass:env RIVO_KEY_PASS \
+            -sigalg SHA256withRSA -digestalg SHA-256 \
+            signed-046/RivoCaption-0.4.6-ORIGINAL-KEY-SIGNED.aab key0
+          jarsigner -verify signed-046/RivoCaption-0.4.6-ORIGINAL-KEY-SIGNED.aab > "$RUNNER_TEMP/verify046.txt" 2>&1
+          grep -F 'jar verified' "$RUNNER_TEMP/verify046.txt"
+          keytool -printcert -jarfile signed-046/RivoCaption-0.4.6-ORIGINAL-KEY-SIGNED.aab | grep -F "SHA1: $EXPECTED_KEY_SHA1"
+          cp unsigned-046/SOURCE-IDENTITY-046.txt signed-046/SOURCE-IDENTITY-046.txt
+          (cd signed-046 && sha256sum RivoCaption-0.4.6-ORIGINAL-KEY-SIGNED.aab > SHA256SUMS.txt)
+      - name: Preserve original-key signed candidate for existing Play publisher
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG=rivocaption-v0.4.6-code20-original-key-signed
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::Signed code20 tag already exists, refusing overwrite"; exit 1
+          fi
+          gh release create "$TAG" \
+            signed-046/RivoCaption-0.4.6-ORIGINAL-KEY-SIGNED.aab \
+            signed-046/SHA256SUMS.txt \
+            signed-046/SOURCE-IDENTITY-046.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title 'RivoCaption 0.4.6 code20 — original-key signed candidate' \
+            --notes 'Verified code20 source bundle SHA256 96e41ece2e9fdb1a872858431e21f162218aac6a2e57b0ca07908b9205c7dd5a; original Google Play upload certificate SHA1 E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E. Production publication separately verified by the Play API.'
+          echo RIVOCAPTION_CODE20_ORIGINAL_KEY_SIGNED_AAB_READY=TRUE >> "$GITHUB_STEP_SUMMARY"
+      - name: Destroy temporary signing key
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/rivo-original.p12"
