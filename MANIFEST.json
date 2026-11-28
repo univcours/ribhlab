@@ -1,0 +1,80 @@
+﻿{
+    "applicationId":  "com.rivocaption.editor",
+    "versionName":  "0.4.6",
+    "versionCode":  20,
+    "sourceBuildCommit":  "ef42b4ab6787cb45a6bfd0fb8553a4b1f6592442",
+    "unsignedAabBytes":  58397446,
+    "unsignedAabSha256":  "96e41ece2e9fdb1a872858431e21f162218aac6a2e57b0ca07908b9205c7dd5a",
+    "parts":  [
+                  {
+                      "name":  "RivoCaption-0.4.6-UNSIGNED.aab.part000",
+                      "bytes":  4194304,
+                      "sha256":  "00fe6481d6482627be76da83ba28f8041e86c8a7364b24c93e96401e6b53636e"
+                  },
+                  {
+                      "name":  "RivoCaption-0.4.6-UNSIGNED.aab.part001",
+                      "bytes":  4194304,
+                      "sha256":  "c5a4e5f689aa458b5e165f8cdb3c70db683bb5b1d779d1f60e1215cbc517132b"
+                  },
+                  {
+                      "name":  "RivoCaption-0.4.6-UNSIGNED.aab.part002",
+                      "bytes":  4194304,
+                      "sha256":  "8079d77bc3ad139d2ad1314fa567e2cc86fabe48752adf362b88c229e9eab4af"
+                  },
+                  {
+                      "name":  "RivoCaption-0.4.6-UNSIGNED.aab.part003",
+                      "bytes":  4194304,
+                      "sha256":  "34c737d117a6d1b6e4f3733526e305109404afc3f2cef1e4e68998965928eeea"
+                  },
+                  {
+                      "name":  "RivoCaption-0.4.6-UNSIGNED.aab.part004",
+                      "bytes":  4194304,
+                      "sha256":  "818ddef0457ac0f91ef7aa6a63f4f226dd313b6cdac82106e39ef5dced02af60"
+                  },
+                  {
+                      "name":  "RivoCaption-0.4.6-UNSIGNED.aab.part005",
+                      "bytes":  4194304,
+                      "sha256":  "bac56ceda8f0ca8a234180473ebb7d82f71b3d3222c43d798218ef268a5f3b42"
+                  },
+                  {
+                      "name":  "RivoCaption-0.4.6-UNSIGNED.aab.part006",
+                      "bytes":  4194304,
+                      "sha256":  "d1a25b457445ae573dddf0047b74c3a94a03ad8f5535f00fb7bb7942a7d3d9d8"
+                  },
+                  {
+                      "name":  "RivoCaption-0.4.6-UNSIGNED.aab.part007",
+                      "bytes":  4194304,
+                      "sha256":  "01ad0e3f88563226a1ef1421337b8a620c96c23f1c6aadf910cbcdabc7f1db90"
+                  },
+                  {
+                      "name":  "RivoCaption-0.4.6-UNSIGNED.aab.part008",
+                      "bytes":  4194304,
+                      "sha256":  "3906d9f235da7f560fc31aa5ca0f5fa6d3661fdcb272755ddaaebf96f12c899f"
+                  },
+                  {
+                      "name":  "RivoCaption-0.4.6-UNSIGNED.aab.part009",
+                      "bytes":  4194304,
+                      "sha256":  "747a5d91fc4dfb9e3d862a1c7b3b7bf5e29596e29a93b312f7495d53bab2c601"
+                  },
+                  {
+                      "name":  "RivoCaption-0.4.6-UNSIGNED.aab.part010",
+                      "bytes":  4194304,
+                      "sha256":  "76e36c9668545344cbd1ff29fb3b546d6ac2b149a0640d3c0bb95ae0ff31d14b"
+                  },
+                  {
+                      "name":  "RivoCaption-0.4.6-UNSIGNED.aab.part011",
+                      "bytes":  4194304,
+                      "sha256":  "19aa2beed67c073f3827f2309fe13380e07dc1f8afa1cc7e8e57b92f2e7f8373"
+                  },
+                  {
+                      "name":  "RivoCaption-0.4.6-UNSIGNED.aab.part012",
+                      "bytes":  4194304,
+                      "sha256":  "2c7b74bb3deeaadbb969a43cc19d07e968ff357372d1a9e928c4b52d6e765540"
+                  },
+                  {
+                      "name":  "RivoCaption-0.4.6-UNSIGNED.aab.part013",
+                      "bytes":  3871494,
+                      "sha256":  "f8400b05e66f61ff1b60ab3b049578bce63a8a2227d7b8ec6a5e489f8e4918e4"
+                  }
+              ]
+}
