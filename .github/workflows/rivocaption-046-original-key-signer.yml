@@ -20,25 +20,58 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
-      - name: Fetch exact source-verified unsigned latest code20 AAB
+      - name: Checkout exact SHA-256-pinned code20 bundle handoff branch
+        uses: actions/checkout@v4
+        with:
+          ref: handoff/rivocaption-046-code20-bundle-20261128
+          path: handoff-046
+          persist-credentials: false
+      - name: Reassemble and verify exact latest code20 unsigned AAB
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p unsigned-046 signed-046
-          gh release download rivocaption-v0.4.6-code20-unsigned-handoff --repo "$GITHUB_REPOSITORY" --dir unsigned-046
-          test -s unsigned-046/RivoCaption-0.4.6-UNSIGNED.aab
-          test -s unsigned-046/SOURCE-IDENTITY-046.txt
-          grep -Fx 'PACKAGE=com.rivocaption.editor' unsigned-046/SOURCE-IDENTITY-046.txt
-          grep -Fx 'VERSION_NAME=0.4.6' unsigned-046/SOURCE-IDENTITY-046.txt
-          grep -Fx 'VERSION_CODE=20' unsigned-046/SOURCE-IDENTITY-046.txt
-          grep -Fx 'SOURCE_BUILD_COMMIT=ef42b4ab6787cb45a6bfd0fb8553a4b1f6592442' unsigned-046/SOURCE-IDENTITY-046.txt
-          grep -Fx "AAB_SHA256=$SOURCE_SHA256" unsigned-046/SOURCE-IDENTITY-046.txt
-          test "$(stat -c%s unsigned-046/RivoCaption-0.4.6-UNSIGNED.aab)" -eq 58397446
-          echo "$SOURCE_SHA256  unsigned-046/RivoCaption-0.4.6-UNSIGNED.aab" | sha256sum --check
+          python3 - <<'PY'
+          import hashlib,json,os,re
+          from pathlib import Path
+          m=json.loads(Path('handoff-046/MANIFEST.json').read_text('utf-8-sig'))
+          expected=os.environ['SOURCE_SHA256']
+          assert m['applicationId']=='com.rivocaption.editor'
+          assert m['versionName']=='0.4.6' and m['versionCode']==20
+          assert m['sourceBuildCommit']=='ef42b4ab6787cb45a6bfd0fb8553a4b1f6592442'
+          assert m['unsignedAabSha256']==expected
+          assert m['unsignedAabBytes']==58397446
+          assert len(m['parts'])==14
+          full=hashlib.sha256()
+          out=Path('unsigned-046/RivoCaption-0.4.6-UNSIGNED.aab')
+          with out.open('wb') as dst:
+              for i,p in enumerate(m['parts']):
+                  filename='RivoCaption-0.4.6-UNSIGNED.aab.part'+f'{i:03d}'
+                  assert p['name']==filename
+                  src=Path('handoff-046')/filename
+                  data=src.read_bytes()
+                  assert len(data)==p['bytes'] and len(data)<=4*1024*1024
+                  assert hashlib.sha256(data).hexdigest()==p['sha256']
+                  dst.write(data)
+                  full.update(data)
+          assert out.stat().st_size==m['unsignedAabBytes']
+          assert full.hexdigest()==expected
+          src_info=[
+              'PACKAGE=com.rivocaption.editor',
+              'VERSION_NAME=0.4.6',
+              'VERSION_CODE=20',
+              'SOURCE_BUILD_COMMIT='+m['sourceBuildCommit'],
+              'AAB_SHA256='+expected,
+              'AAB_SIZE_BYTES=58397446',
+              'AAB_SIGNATURE=ORIGINAL_KEY'
+          ]
+          Path('unsigned-046/SOURCE-IDENTITY-046.txt').write_text('\n'.join(src_info)+'\n')
+          print('RIVOCAPTION_CODE20_HANDOFF_SHA256_VERIFIED='+expected,flush=True)
+          PY
           unzip -t unsigned-046/RivoCaption-0.4.6-UNSIGNED.aab | tail -n 2
           unzip -Z1 unsigned-046/RivoCaption-0.4.6-UNSIGNED.aab | grep -Fx 'base/manifest/AndroidManifest.xml'
           if jarsigner -verify unsigned-046/RivoCaption-0.4.6-UNSIGNED.aab 2>&1 | grep -Fq 'jar verified'; then
-            echo '::error::This source bundle is unexpectedly already signed; refusing double sign'; exit 1
+            echo '::error::Input unexpectedly signed; refusing double-sign'; exit 1
           fi
       - name: Restore and verify existing original upload key
         shell: bash
