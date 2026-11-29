@@ -1,6 +1,8 @@
 name: RivoCaption 0.4.13 code27 — original-key signed Play bundle
 on:
   workflow_dispatch:
+  release:
+    types: [published]
 permissions:
   contents: write
 concurrency:
@@ -8,6 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   sign:
+    if: github.event_name == 'workflow_dispatch' || github.event.release.tag_name == 'rivocaption-v0.4.13-code27-unsigned-local-verified'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
