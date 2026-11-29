@@ -26,7 +26,7 @@ object WhisperWavChunks {
 
     fun plan(frameCount: Long, coreSeconds: Int = 20): List<Window> {
         require(frameCount > 0) { "Audio is empty" }
-        require(coreSeconds == 20 || coreSeconds == 30)
+        require(coreSeconds == 10 || coreSeconds == 20 || coreSeconds == 30)
         val coreFrames = SAMPLE_RATE * coreSeconds.toLong()
         val windows = ArrayList<Window>()
         var position = 0L

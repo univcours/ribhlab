@@ -119,7 +119,8 @@ class WhisperRecognitionService : Service() {
                     occupied = true
                     scope.launch { runTask(job.id) }
                 } else {
-                    tasks.modify { it.copy(state = "RUNNING", phase = "Continuing transcription") }
+                    // Duplicate starts must not replace the real native decode phase.
+                    Log.i("RivoCaptionWhisper", "Ignored duplicate start while decoding")
                     publish()
                 }
                 return START_NOT_STICKY
@@ -284,7 +285,13 @@ class WhisperRecognitionService : Service() {
                     else totalMs, total = totalMs)
 
             if (position < windows.size) {
+                update(expectedId, "RUNNING", "Loading " + quality.label + " model",
+                    completed = windows[position].coreStartMs, total = totalMs)
+                val modelLoadAt = SystemClock.elapsedRealtime()
+                Log.i("RivoCaptionWhisper", "Loading verified model: " + quality.name)
                 val model = Whisper.loadModel(applicationContext, modelFile.absolutePath)
+                Log.i("RivoCaptionWhisper",
+                    "Model loaded in " + (SystemClock.elapsedRealtime() - modelLoadAt) + "ms")
                 try {
                     while (position < windows.size) {
                         abortIfRequested()
@@ -292,6 +299,13 @@ class WhisperRecognitionService : Service() {
                         update(expectedId, "RUNNING",
                             "Transcribing part ${position + 1}/${windows.size}",
                             completed = window.coreStartMs, total = totalMs)
+                        tasks.modify { current ->
+                            if (current.id == expectedId && current.active()) current.copy(
+                                partStartedAtMs = System.currentTimeMillis(),
+                                partIndex = position + 1,
+                                partCount = windows.size
+                            ) else current
+                        }
                         val piece = File.createTempFile("rivo-asr-piece-", ".wav", cacheDir)
                         try {
                             if (options.skipSilentChunks &&
@@ -306,6 +320,13 @@ class WhisperRecognitionService : Service() {
                                 continue
                             }
                             WhisperWavChunks.writeChunk(wav, piece, window)
+                            val decodeAt = SystemClock.elapsedRealtime()
+                            val cpuAt = Process.getElapsedCpuTime()
+                            Log.i("RivoCaptionWhisper", "Starting actual JNI chunk " +
+                                (position + 1) + "/" + windows.size +
+                                " durationSec=" + options.chunkSeconds +
+                                " threads=" + options.threadCount(
+                                    Runtime.getRuntime().availableProcessors()))
                             val decoded = Whisper.transcribe(model, piece.absolutePath,
                                 WhisperConfig(
                                     language = job.language.substringBefore('-')
@@ -316,6 +337,10 @@ class WhisperRecognitionService : Service() {
                                     maxSegmentLength = 60,
                                     printTimestamps = true
                                 ))
+                            Log.i("RivoCaptionWhisper", "JNI chunk " + (position + 1) +
+                                " completed wallMs=" + (SystemClock.elapsedRealtime() - decodeAt) +
+                                " cpuMs=" + (Process.getElapsedCpuTime() - cpuAt) +
+                                " segments=" + decoded.segments.size)
                             // Once JNI returns, keep the whole chunk together and
                             // commit it atomically BEFORE advancing progress.
                             for (segment in decoded.segments) {
@@ -339,6 +364,11 @@ class WhisperRecognitionService : Service() {
                         val snap = WhisperProgress.estimate(
                             window.coreEndMs, totalMs,
                             SystemClock.elapsedRealtime() - decodeStart)
+                        tasks.modify { current ->
+                            if (current.id == expectedId && current.active())
+                                current.copy(partStartedAtMs = 0L, partIndex = 0)
+                            else current
+                        }
                         update(expectedId, "RUNNING",
                             "Saved part $position/${windows.size}",
                             completed = snap.completedMs, total = snap.totalMs,
@@ -358,6 +388,11 @@ class WhisperRecognitionService : Service() {
                 completed = totalMs, total = totalMs)
             // Keep the result until the editor commits it to the project.
         } catch (_: PauseRequested) {
+            tasks.modify { current ->
+                if (current.id == expectedId)
+                    current.copy(partStartedAtMs = 0L, partIndex = 0)
+                else current
+            }
             update(expectedId, "PAUSED", "Paused. Resume from the last saved audio part.")
         } catch (error: Exception) {
             if (!cancelRequested) {

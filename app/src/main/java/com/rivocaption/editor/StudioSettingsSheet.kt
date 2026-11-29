@@ -182,15 +182,17 @@ fun StudioSettingsSheet(
                     }
                     Text("Audio chunk duration", style = MaterialTheme.typography.bodyMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(20, 30).forEach { seconds ->
+                        listOf(10, 20, 30).forEach { seconds ->
                             CompactStudioChip("$seconds sec", performance.chunkSeconds == seconds,
                                 { onPerformance(performance.copy(chunkSeconds = seconds)) },
                                 Modifier.weight(1f), enabled = !isBusy,
                                 accent = StudioFeatureColors.speech)
                         }
                     }
-                    Text("Original Ultra and all previous defaults remain unchanged. " +
-                        "Changing an option starts a separate resumable transcription.",
+                    Text("10 sec can show the first real result sooner; short chunks may " +
+                        "reduce sentence continuity. 20 sec is the original default. " +
+                        "30 sec takes longer to show the first completed part. " +
+                        "Changing the duration starts a separate saved transcription.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

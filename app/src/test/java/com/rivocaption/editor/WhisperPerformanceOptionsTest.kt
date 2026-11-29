@@ -32,16 +32,27 @@ class WhisperPerformanceOptionsTest {
         WhisperPerformanceOptions(chunkSeconds = 60)
     }
 
-    @Test fun chunkPlanningKeepsDefaultAndSupportsThirtySeconds() {
+    @Test fun chunkPlanningKeepsDefaultAndSupportsTenAndThirtySeconds() {
         val count = 60L * WhisperWavChunks.SAMPLE_RATE
         val old = WhisperWavChunks.plan(count)
         val default = WhisperWavChunks.plan(count, 20)
+        val shorter = WhisperWavChunks.plan(count, 10)
         val longer = WhisperWavChunks.plan(count, 30)
         assertEquals(old, default)
         assertEquals(3, old.size)
+        assertEquals(6, shorter.size)
+        assertEquals(10_000L, shorter[0].coreEndMs)
         assertEquals(2, longer.size)
         assertEquals(30_000L, longer[0].coreEndMs)
         assertEquals(60_000L, longer.last().coreEndMs)
+    }
+
+    @Test fun tenSecondOptionUsesASeparateCheckpointSignature() {
+        val original = WhisperPerformanceOptions()
+        val quickerFeedback = original.copy(chunkSeconds = 10)
+        assertFalse(quickerFeedback.isDefault())
+        assertNotEquals(original.signature, quickerFeedback.signature)
+        assertEquals(10, quickerFeedback.chunkSeconds)
     }
 
     @Test fun silentGateNeverSkipsAChunkContainingSpeechAmplitude() {

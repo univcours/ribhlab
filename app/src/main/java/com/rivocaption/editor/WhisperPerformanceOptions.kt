@@ -6,7 +6,7 @@ data class WhisperPerformanceOptions(
     val adaptiveThreads: Boolean = false,
     val chunkSeconds: Int = 20
 ) {
-    init { require(chunkSeconds == 20 || chunkSeconds == 30) }
+    init { require(chunkSeconds == 10 || chunkSeconds == 20 || chunkSeconds == 30) }
     fun isDefault() = !skipSilentChunks && !adaptiveThreads && chunkSeconds == 20
     val signature: String get() = "ultra-speed-v1:$skipSilentChunks:$adaptiveThreads:$chunkSeconds"
 

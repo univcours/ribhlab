@@ -438,7 +438,7 @@ private fun RivoCaptionApp(
             skipSilentChunks = transcriptionPrefs.getBoolean("skip_silent_chunks", false),
             adaptiveThreads = transcriptionPrefs.getBoolean("adaptive_threads", false),
             chunkSeconds = transcriptionPrefs.getInt("chunk_seconds", 20).takeIf {
-                it == 20 || it == 30
+                it == 10 || it == 20 || it == 30
             } ?: 20
         ))
     }
@@ -1276,25 +1276,60 @@ private fun RivoCaptionApp(
                                     Text(videoWhisperTask.percent.coerceIn(0, 99).toString() + "%",
                                         style = MaterialTheme.typography.labelMedium)
                                 }
-                                LinearProgressIndicator(
-                                    progress = {
-                                        videoWhisperTask.percent.coerceIn(0, 99) / 100f
-                                    },
-                                    modifier = Modifier.fillMaxWidth().height(5.dp)
-                                )
+                                if (videoWhisperTask.active() &&
+                                    videoWhisperTask.partStartedAtMs > 0L &&
+                                    videoWhisperTask.percent == 0) {
+                                    // Animated, indeterminate bar is NOT a fabricated percent.
+                                    LinearProgressIndicator(
+                                        modifier = Modifier.fillMaxWidth().height(5.dp)
+                                    )
+                                } else {
+                                    LinearProgressIndicator(
+                                        progress = {
+                                            videoWhisperTask.percent.coerceIn(0, 99) / 100f
+                                        },
+                                        modifier = Modifier.fillMaxWidth().height(5.dp)
+                                    )
+                                }
                                 Text(videoWhisperTask.phase,
                                     style = MaterialTheme.typography.labelSmall,
                                     maxLines = 2)
                                 if (videoWhisperTask.active()) {
+                                    val partStarted = videoWhisperTask.partStartedAtMs
+                                    val partElapsed = if (partStarted > 0L)
+                                        (System.currentTimeMillis() - partStarted).coerceAtLeast(0L)
+                                    else 0L
+                                    if (partStarted > 0L) {
+                                        Text(
+                                            "Part " + videoWhisperTask.partIndex + "/" +
+                                                videoWhisperTask.partCount + " · Chunk elapsed " +
+                                                WhisperProgress.clock(partElapsed) +
+                                                " · % updates after a completed part",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2
+                                        )
+                                    }
                                     Text(
-                                        "Elapsed " + WhisperProgress.clock(whisperElapsedMs) +
+                                        "Session since start " +
+                                            WhisperProgress.clock(whisperElapsedMs) +
                                             " · " + (whisperEtaMs?.let {
                                                 "≈" + WhisperProgress.clock(it) + " remaining"
-                                            } ?: "Estimating remaining time…"),
+                                            } ?: "ETA after first part"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 2
                                     )
+                                    if (partStarted > 0L && partElapsed >= 120_000L) {
+                                        Text(
+                                            "This part is very slow. Pause waits until the part " +
+                                                "finishes. You can Cancel, then choose 10 sec " +
+                                                "chunks or the Accurate model in Settings.",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.error,
+                                            maxLines = 3
+                                        )
+                                    }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     if (videoWhisperTask.active()) {

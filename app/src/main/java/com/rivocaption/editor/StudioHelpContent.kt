@@ -83,9 +83,9 @@ internal object StudioHelpContent {
             StudioHelpEntry("Adaptive CPU threads", "تكييف أنوية المعالج",
                 "Optionally changes CPU thread count according to device processor count. It can help some phones, but may increase heat or reduce speed on others.",
                 "كيبدل عدد Threads حسب المعالج. ممكن يسرّع بعض الهواتف، وممكن يزيد الحرارة أو يبطّأ هواتف أخرى."),
-            StudioHelpEntry("Audio chunk duration: 20 / 30 sec", "مدة الجزء: 20 أو 30 ثانية",
-                "20 seconds is the original default. 30 seconds uses fewer, longer recognition chunks. The progress percentage advances when each chunk finishes.",
-                "20 ثانية هي القيمة الأصلية. 30 ثانية كتنقص عدد الأجزاء لكن كتطوّل معالجة كل جزء. النسبة كتزيد منين يكمل الجزء."),
+            StudioHelpEntry("Audio chunk duration: 10 / 20 / 30 sec", "مدة الجزء: 10 أو 20 أو 30 ثانية",
+                "10 sec gives shorter chunks and earlier real progress, but can lose some sentence context. 20 sec is the original default; 30 sec gives fewer longer chunks. Progress moves only after a whole chunk finishes.",
+                "10 ثواني كتعطي أجزاء قصيرة والنتيجة الأولى ممكن تظهر بكري، لكن ممكن تنقص سياق الجمل. 20 ثانية هي الأصلية، و30 ثانية أجزاء أطول. النسبة كتزيد غير من بعد ما يكمل كل جزء."),
             StudioHelpEntry("Safe defaults", "الإعدادات الافتراضية",
                 "All new speed switches start OFF. Changing Ultra speed options starts a separate checkpointed job; do not change them while transcription is active.",
                 "خيارات التسريع الجديدة مطفية افتراضياً. إلا بدلتيها كتبدأ عملية محفوظة بإعدادات مستقلة، وما تبدلهاش وسط التفريغ.")

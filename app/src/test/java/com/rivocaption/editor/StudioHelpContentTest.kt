@@ -42,7 +42,7 @@ class StudioHelpContentTest {
             "Offline", "Cloud", "Whisper · precise", "Vosk · light",
             "Ultra · original", "Ultra Fast · Q5",
             "Skip completely silent chunks", "Adaptive CPU threads",
-            "Audio chunk duration: 20 / 30 sec", "Pause / Resume",
+            "Audio chunk duration: 10 / 20 / 30 sec", "Pause / Resume",
             "Cancel", "Continue in background", "Translate captions",
             "Restore original subtitles", "Classic", "Sunburst",
             "Minimal", "Neon", "720p", "1080p",
