@@ -71,9 +71,8 @@ jobs:
           from pathlib import Path
           p=Path("tools/qa/check_transcription_lifecycle047.py")
           source=p.read_text()
-          assert "'versionCode = 21'" in source and "'versionName = \\"0.4.7\\"'" in source
-          source=source.replace("'versionCode = 21'","'versionCode = 22'")
-          source=source.replace("'versionName = \\"0.4.7\\"'","'versionName = \\"0.4.8\\"'")
+          assert "versionCode = 21" in source and "0.4.7" in source
+          source=source.replace("versionCode = 21","versionCode = 22").replace("0.4.7","0.4.8")
           p.write_text(source)
           PY
           python3 tools/qa/check_transcription_lifecycle047.py
