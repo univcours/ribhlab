@@ -1,0 +1,143 @@
+name: RivoCaption 0.4.8 signed installable APK (original key)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: rivocaption-048-original-key-install-apk
+  cancel-in-progress: false
+jobs:
+  signed-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RIVO_KEY_B64: ${{ secrets.RIVO_CORRECT_KEYSTORE_BASE64 }}
+      RIVO_KEY_PASS: ${{ secrets.RIVO_CORRECT_KEY_PASSWORD }}
+      SOURCE_COMMIT: 14ff8bd842a0116df332f3ef58e22291e6444867
+      EXPECTED_SOURCE_TREE_SHA256: f980e2fd0e0a2ee9af28398181b96f8dcd3d33fa812be91e4c8f834fa568234c
+      EXPECTED_UPLOAD_CERT: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '9.3.1'}
+      - name: Checkout exact verified source
+        uses: actions/checkout@v4
+        with:
+          ref: ac5057ac73e5385fbd5ae842ae99594f68c3d60c
+          path: source-048
+          persist-credentials: false
+      - name: Verify complete source, version and baseline behavior
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd source-048
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib
+          m=json.loads(pathlib.Path("SOURCE-HANDOFF-048.json").read_text())
+          assert m["applicationId"]=="com.rivocaption.editor"
+          assert m["versionCode"]==22 and m["versionName"]=="0.4.8"
+          assert m["sourceBuildCommit"]==os.environ["SOURCE_COMMIT"]
+          assert m["sourceTreeSha256"]==os.environ["EXPECTED_SOURCE_TREE_SHA256"]
+          entries=m["files"]
+          assert len(entries)==107, len(entries)
+          result=[]
+          for entry in entries:
+              path=pathlib.Path(entry["path"])
+              assert not path.is_absolute() and ".." not in path.parts and path.is_file()
+              digest=hashlib.sha256(path.read_bytes()).hexdigest()
+              assert digest==entry["sha256"], f"Changed source {path}"
+              result.append(entry["path"]+"\0"+digest)
+          assert hashlib.sha256("\n".join(result).encode()).hexdigest()==m["sourceTreeSha256"]
+          gradle=pathlib.Path("app/build.gradle.kts").read_text()
+          model=pathlib.Path("app/src/main/java/com/rivocaption/editor/WhisperModelStore.kt").read_text()
+          settings=pathlib.Path("app/src/main/java/com/rivocaption/editor/StudioSettingsSheet.kt").read_text()
+          manifest=pathlib.Path("app/src/main/AndroidManifest.xml").read_text()
+          assert 'applicationId = "com.rivocaption.editor"' in gradle
+          assert 'versionCode = 22' in gradle and 'versionName = "0.4.8"' in gradle
+          assert 'ca-app-pub-7945572016731367/5530149847' in gradle
+          assert 'ca-app-pub-7945572016731367/8052371400' in gradle
+          assert 'android:screenOrientation="portrait"' in manifest
+          assert 'ULTRA("ggml-large-v3-turbo.bin"' in model
+          assert 'ULTRA_FAST("ggml-large-v3-turbo-q5_0.bin"' in model
+          assert 'Skip completely silent chunks' in settings and 'Adaptive CPU threads' in settings
+          print("RIVOCAPTION_048_SOURCE_VERIFIED=TRUE")
+          PY
+          python3 tools/qa/check_transcription_lifecycle047.py
+      - name: Install Android SDK, build Release APK and run tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -r | head -n1)"
+          "$SDKMANAGER" --install 'platforms;android-37.0' 'build-tools;36.0.0'
+          cd source-048
+          gradle --no-daemon :app:testDebugUnitTest :app:assembleRelease
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$APK" && test -s "$APK"
+          if "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$APK" >/dev/null 2>&1; then
+            echo "Unexpectedly signed input APK"; exit 1
+          fi
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.rivocaption.editor' versionCode='22' versionName='0.4.8'"
+          BC="$(find app/build/generated -path '*/release/*' -name BuildConfig.java -print -quit)"
+          test -s "$BC"
+          grep -Fq 'ca-app-pub-7945572016731367~3486566748' "$BC"
+          grep -Fq 'ca-app-pub-7945572016731367/5530149847' "$BC"
+          grep -Fq 'ca-app-pub-7945572016731367/8052371400' "$BC"
+          grep -Eq 'ADMOB_ENABLED = true;' "$BC"
+          mkdir -p ../signed-048
+          cp "$APK" ../signed-048/unsigned-release.apk
+          echo RIVOCAPTION_CODE22_RELEASE_BUILT_AND_TESTED=TRUE >> "$GITHUB_STEP_SUMMARY"
+      - name: Sign APK with ORIGINAL Play upload certificate and verify v1/v2/v3
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$RIVO_KEY_B64" && test -n "$RIVO_KEY_PASS"
+          umask 077
+          printf '%s' "$RIVO_KEY_B64" | base64 --decode > "$RUNNER_TEMP/rivo-original.p12"
+          chmod 600 "$RUNNER_TEMP/rivo-original.p12"
+          keytool -list -v -storetype PKCS12 -keystore "$RUNNER_TEMP/rivo-original.p12" -storepass:env RIVO_KEY_PASS -alias key0 | grep -F "SHA1: $EXPECTED_UPLOAD_CERT"
+          OUT="signed-048/RivoCaption-0.4.8-code22-ORIGINAL-KEY-SIGNED.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+            --ks "$RUNNER_TEMP/rivo-original.p12" --ks-type PKCS12 \
+            --ks-key-alias key0 --ks-pass env:RIVO_KEY_PASS \
+            --key-pass env:RIVO_KEY_PASS \
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --out "$OUT" signed-048/unsigned-release.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$OUT" | tee signed-048/APK-SIGNATURE-VERIFIED.txt
+          ACTUAL="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$OUT" | sed -n 's/^Signer #1 certificate SHA-1 digest: //p' | head -n1 | tr '[:lower:]' '[:upper:]')"
+          EXPECTED="$(printf '%s' "$EXPECTED_UPLOAD_CERT" | tr -d ':')"
+          test "$ACTUAL" = "$EXPECTED"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$OUT" | grep -F "package: name='com.rivocaption.editor' versionCode='22' versionName='0.4.8'"
+          (cd signed-048 && sha256sum RivoCaption-0.4.8-code22-ORIGINAL-KEY-SIGNED.apk > SHA256SUMS.txt)
+          printf '%s\n' \
+            'PACKAGE=com.rivocaption.editor' \
+            'VERSION=0.4.8' \
+            'VERSION_CODE=22' \
+            'SOURCE_COMMIT=14ff8bd842a0116df332f3ef58e22291e6444867' \
+            'ORIGINAL_PLAY_CERT_VERIFIED=TRUE' \
+            'APK_SIGNATURE_SCHEMES=V1,V2,V3' \
+            'NOT_PUBLISHED_TO_GOOGLE_PLAY=TRUE' > signed-048/RELEASE-IDENTITY.txt
+          rm -f signed-048/unsigned-release.apk
+          echo RIVOCAPTION_CODE22_ORIGINAL_KEY_APK_VERIFIED=TRUE >> "$GITHUB_STEP_SUMMARY"
+      - name: Create public prerelease with signed APK (no Google Play deployment)
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG=rivocaption-v0.4.8-code22-original-key-signed-apk
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Refusing to overwrite existing signed release"; exit 1
+          fi
+          gh release create "$TAG" \
+            signed-048/RivoCaption-0.4.8-code22-ORIGINAL-KEY-SIGNED.apk \
+            signed-048/SHA256SUMS.txt signed-048/APK-SIGNATURE-VERIFIED.txt \
+            signed-048/RELEASE-IDENTITY.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "RivoCaption 0.4.8 code22 original-key signed installable APK" \
+            --notes "Original Google Play upload certificate verified; APK signed with Android v1/v2/v3. Optional Ultra speed test build; NOT uploaded to Google Play. Device-side Q5 model compatibility, accuracy and speed remain to be validated."
+          echo RIVOCAPTION_CODE22_SIGNED_APK_RELEASED=TRUE >> "$GITHUB_STEP_SUMMARY"
+      - name: Delete temporary key
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/rivo-original.p12"
