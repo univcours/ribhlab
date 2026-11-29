@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rivo_about_section">التطبيق</string>
+    <string name="rivo_about_title">عن التطبيق</string>
+    <string name="rivo_share_title">مشاركة التطبيق</string>
+    <string name="rivo_about_version">الإصدار %1$s</string>
+    <string name="rivo_about_description">أنشئ ترجمات الفيديو وعدّلها وصدّرها. استخدم التعرف على الكلام محلياً أو عبر الخدمة السحابية التي أعددتها.</string>
+    <string name="rivo_about_developer">تطوير RibhLab</string>
+    <string name="rivo_about_close">إغلاق</string>
+    <string name="rivo_share_message">أنشئ ترجمات الفيديو باستخدام RivoCaption: %1$s</string>
+    <string name="rivo_share_unavailable">لا يوجد تطبيق متاح للمشاركة.</string>
+</resources>

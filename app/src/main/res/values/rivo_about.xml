@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rivo_about_section">APPLICATION</string>
+    <string name="rivo_about_title">About app</string>
+    <string name="rivo_share_title">Share app</string>
+    <string name="rivo_about_version">Version %1$s</string>
+    <string name="rivo_about_description">Create, edit and export video captions. Use on-device speech recognition or your configured cloud service.</string>
+    <string name="rivo_about_developer">Developed by RibhLab</string>
+    <string name="rivo_about_close">Close</string>
+    <string name="rivo_share_message">Create video captions with RivoCaption: %1$s</string>
+    <string name="rivo_share_unavailable">No sharing app is available.</string>
+</resources>
