@@ -429,6 +429,22 @@ private fun RivoCaptionApp(
             "whisper_quality", whisperQuality.name
         ).apply()
     }
+    var whisperPerformance by remember {
+        mutableStateOf(WhisperPerformanceOptions(
+            skipSilentChunks = transcriptionPrefs.getBoolean("skip_silent_chunks", false),
+            adaptiveThreads = transcriptionPrefs.getBoolean("adaptive_threads", false),
+            chunkSeconds = transcriptionPrefs.getInt("chunk_seconds", 20).takeIf {
+                it == 20 || it == 30
+            } ?: 20
+        ))
+    }
+    LaunchedEffect(whisperPerformance) {
+        transcriptionPrefs.edit()
+            .putBoolean("skip_silent_chunks", whisperPerformance.skipSilentChunks)
+            .putBoolean("adaptive_threads", whisperPerformance.adaptiveThreads)
+            .putInt("chunk_seconds", whisperPerformance.chunkSeconds)
+            .apply()
+    }
     var whisperDownloadConsent by remember { mutableStateOf(false) }
     val whisperCompatible = remember(context, whisperQuality) {
         WhisperDevicePolicy.compatible(context, whisperQuality)
@@ -847,7 +863,14 @@ private fun RivoCaptionApp(
                 "Download the model before starting the transcription"
             }
             val model = whisperStore.file(quality)
-            val id = WhisperCheckpointStore.id(source.toString(), model.name, profile.code)
+            val options = if (quality == WhisperQuality.ULTRA ||
+                quality == WhisperQuality.ULTRA_FAST) whisperPerformance
+                else WhisperPerformanceOptions()
+            // Keep code21 checkpoints valid with all speed opt-ins disabled.
+            val checkpointLanguage = if (options.isDefault()) profile.code
+                else profile.code + "|" + options.signature
+            val id = WhisperCheckpointStore.id(
+                source.toString(), model.name, checkpointLanguage)
             val existing = taskStore.read()
             check(existing?.active() != true) {
                 "Another transcription is active. Pause or finish it first."
@@ -862,7 +885,10 @@ private fun RivoCaptionApp(
             val task = WhisperTaskStore.Task(
                 id = id, videoUri = source.toString(),
                 modelPath = model.absolutePath, language = profile.code,
-                state = "QUEUED", phase = "Preparing transcription"
+                state = "QUEUED", phase = "Preparing transcription",
+                skipSilentChunks = options.skipSilentChunks,
+                adaptiveThreads = options.adaptiveThreads,
+                chunkSeconds = options.chunkSeconds
             )
             taskStore.save(task)
             whisperTask = task
@@ -2003,6 +2029,8 @@ private fun RivoCaptionApp(
                 whisperMode = whisperMode, onWhisperMode = { whisperMode = it },
                 profile = speechProfile, onProfile = { speechProfile = it },
                 quality = whisperQuality, onQuality = { whisperQuality = it },
+                performance = whisperPerformance,
+                onPerformance = { whisperPerformance = it },
                 resolution = outputResolution, onResolution = { outputResolution = it },
                 onBackupVosk = {
                     speechProfile.model?.takeIf { speechManager.installed(it) }?.let { model ->
@@ -2027,7 +2055,8 @@ private fun RivoCaptionApp(
                     Text("The selected model requires approximately " +
                         whisperQuality.approxMb + " MB of mobile data and " +
                         "extra free storage. Wi-Fi is recommended. " +
-                        (if (whisperQuality == WhisperQuality.ULTRA)
+                        (if (whisperQuality == WhisperQuality.ULTRA ||
+                            whisperQuality == WhisperQuality.ULTRA_FAST)
                             "Ultra needs a powerful phone for later transcription. "
                          else "") +
                         "Download continues independently when you leave this screen or " +

@@ -24,7 +24,10 @@ internal class WhisperTaskStore(context: Context) {
         val totalMs: Long = 0,
         val remainingMs: Long? = null,
         val startedAtMs: Long = System.currentTimeMillis(),
-        val updatedAt: Long = System.currentTimeMillis()
+        val updatedAt: Long = System.currentTimeMillis(),
+        val skipSilentChunks: Boolean = false,
+        val adaptiveThreads: Boolean = false,
+        val chunkSeconds: Int = 20
     ) {
         fun active(): Boolean = state in setOf("QUEUED", "PREPARING", "RUNNING", "PAUSING")
         fun paused(): Boolean = state in setOf("PAUSED", "INTERRUPTED")
@@ -49,7 +52,12 @@ internal class WhisperTaskStore(context: Context) {
             remainingMs = json.optLong("remainingMs", -1).takeIf { it >= 0L },
             startedAtMs = json.optLong("startedAtMs",
                 json.optLong("updatedAt", System.currentTimeMillis())),
-            updatedAt = json.optLong("updatedAt", 0)
+            updatedAt = json.optLong("updatedAt", 0),
+            skipSilentChunks = json.optBoolean("skipSilentChunks", false),
+            adaptiveThreads = json.optBoolean("adaptiveThreads", false),
+            chunkSeconds = json.optInt("chunkSeconds", 20).takeIf {
+                it == 20 || it == 30
+            } ?: 20
         )
     }.getOrNull()
 
@@ -69,6 +77,9 @@ internal class WhisperTaskStore(context: Context) {
             .put("remainingMs", job.remainingMs ?: -1L)
             .put("startedAtMs", job.startedAtMs)
             .put("updatedAt", System.currentTimeMillis())
+            .put("skipSilentChunks", job.skipSilentChunks)
+            .put("adaptiveThreads", job.adaptiveThreads)
+            .put("chunkSeconds", job.chunkSeconds)
         val stream = file.startWrite()
         try {
             stream.write(json.toString().toByteArray(Charsets.UTF_8))

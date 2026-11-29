@@ -268,7 +268,9 @@ class WhisperRecognitionService : Service() {
             abortIfRequested()
 
             val totalFrames = WhisperWavChunks.validateAndCountFrames(wav)
-            val windows = WhisperWavChunks.plan(totalFrames)
+            val options = WhisperPerformanceOptions(job.skipSilentChunks,
+                job.adaptiveThreads, job.chunkSeconds)
+            val windows = WhisperWavChunks.plan(totalFrames, options.chunkSeconds)
             val totalMs = totalFrames * 1_000L / WhisperWavChunks.SAMPLE_RATE
             val checkpoint = checkpoints.read(expectedId)
                 ?.takeIf { it.completedParts in 0..windows.size }
@@ -292,13 +294,25 @@ class WhisperRecognitionService : Service() {
                             completed = window.coreStartMs, total = totalMs)
                         val piece = File.createTempFile("rivo-asr-piece-", ".wav", cacheDir)
                         try {
+                            if (options.skipSilentChunks &&
+                                WhisperSilenceGate.entirelySilent(wav, window)) {
+                                // A complete, conservatively silent chunk is checkpointed
+                                // exactly like a decoded chunk to preserve resume consistency.
+                                checkpoints.save(expectedId,
+                                    WhisperCheckpointStore.Snapshot(position + 1, all.toList()))
+                                position++
+                                update(expectedId, "RUNNING", "Skipped fully silent part $position",
+                                    completed = window.coreEndMs, total = totalMs)
+                                continue
+                            }
                             WhisperWavChunks.writeChunk(wav, piece, window)
                             val decoded = Whisper.transcribe(model, piece.absolutePath,
                                 WhisperConfig(
                                     language = job.language.substringBefore('-')
                                         .takeIf { it.isNotBlank() && it != "auto" } ?: "auto",
                                     translate = false,
-                                    threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4),
+                                    threads = options.threadCount(
+                                        Runtime.getRuntime().availableProcessors()),
                                     maxSegmentLength = 60,
                                     printTimestamps = true
                                 ))

@@ -31,6 +31,8 @@ fun StudioSettingsSheet(
     onProfile: (SpeechProfile) -> Unit,
     quality: WhisperQuality,
     onQuality: (WhisperQuality) -> Unit,
+    performance: WhisperPerformanceOptions,
+    onPerformance: (WhisperPerformanceOptions) -> Unit,
     resolution: VideoResolution,
     onResolution: (VideoResolution) -> Unit,
     onBackupVosk: () -> Unit,
@@ -130,23 +132,68 @@ fun StudioSettingsSheet(
                 Text("WHISPER MODEL", color = StudioFeatureColors.speech,
                     style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    WhisperQuality.entries.forEach { item ->
+                    listOf(WhisperQuality.BALANCED, WhisperQuality.ACCURATE).forEach { item ->
                         CompactStudioChip(
-                            when (item) {
-                                WhisperQuality.BALANCED -> "Fast"
-                                WhisperQuality.ACCURATE -> "Accurate"
-                                WhisperQuality.ULTRA -> "Ultra"
-                            },
+                            if (item == WhisperQuality.BALANCED) "Fast" else "Accurate",
                             quality == item, { onQuality(item) }, Modifier.weight(1f),
-                            enabled = !isBusy,
-                            accent = StudioFeatureColors.speech
+                            enabled = !isBusy, accent = StudioFeatureColors.speech
                         )
                     }
                 }
-                Text(quality.label + " · ~" + quality.approxMb + " MB · " +
-                    "Ultra needs a strong 64-bit phone.",
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(WhisperQuality.ULTRA, WhisperQuality.ULTRA_FAST).forEach { item ->
+                        CompactStudioChip(
+                            if (item == WhisperQuality.ULTRA) "Ultra · original"
+                            else "Ultra Fast · Q5",
+                            quality == item, { onQuality(item) }, Modifier.weight(1f),
+                            enabled = !isBusy, accent = StudioFeatureColors.speech
+                        )
+                    }
+                }
+                Text(quality.label + " · ~" + quality.approxMb + " MB",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (quality == WhisperQuality.ULTRA || quality == WhisperQuality.ULTRA_FAST) {
+                    Text("OPTIONAL ULTRA SPEED CONTROLS",
+                        color = StudioFeatureColors.speech,
+                        style = MaterialTheme.typography.labelMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Skip completely silent chunks",
+                                style = MaterialTheme.typography.bodyMedium)
+                            Text("Experimental, conservative silence check — not a full VAD.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = performance.skipSilentChunks,
+                            onCheckedChange = { onPerformance(performance.copy(skipSilentChunks = it)) },
+                            enabled = !isBusy)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Adaptive CPU threads", style = MaterialTheme.typography.bodyMedium)
+                            Text("May improve speed; on some phones can increase heat.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = performance.adaptiveThreads,
+                            onCheckedChange = { onPerformance(performance.copy(adaptiveThreads = it)) },
+                            enabled = !isBusy)
+                    }
+                    Text("Audio chunk duration", style = MaterialTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(20, 30).forEach { seconds ->
+                            CompactStudioChip("$seconds sec", performance.chunkSeconds == seconds,
+                                { onPerformance(performance.copy(chunkSeconds = seconds)) },
+                                Modifier.weight(1f), enabled = !isBusy,
+                                accent = StudioFeatureColors.speech)
+                        }
+                    }
+                    Text("Original Ultra and all previous defaults remain unchanged. " +
+                        "Changing an option starts a separate resumable transcription.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             } else if (!cloudMode) {
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     OutlinedButton(onClick = onBackupVosk,

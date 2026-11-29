@@ -26,7 +26,11 @@ enum class WhisperQuality(
         350_000_000L, 620_000_000L),
     ULTRA("ggml-large-v3-turbo.bin", "Whisper Large v3 Turbo · Ultra", 1625,
         1_624_555_275L, 1_624_555_275L, 7_000_000_000L,
-        "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69")
+        "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69"),
+    ULTRA_FAST("ggml-large-v3-turbo-q5_0.bin",
+        "Whisper Large v3 Turbo Q5 · Ultra Fast", 574,
+        570_000_000L, 580_000_000L, 5_000_000_000L,
+        "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2")
 }
 
 /** Pure policy so low-RAM safeguards can be regression-tested without a device. */
@@ -42,10 +46,14 @@ object WhisperDevicePolicy {
     }
 
     fun requirement(quality: WhisperQuality): String =
-        if (quality == WhisperQuality.ULTRA)
-            "Ultra needs a strong ARM64 device with around 8 GB RAM or more; " +
-                "it may still be slow and is not independently benchmarked."
-        else "Local transcription quality depends on the recording."
+        when (quality) {
+            WhisperQuality.ULTRA ->
+                "Ultra needs a strong ARM64 device with around 8 GB RAM or more."
+            WhisperQuality.ULTRA_FAST ->
+                "Ultra Fast Q5 requires an ARM64 device with around 6 GB RAM or more. " +
+                    "Quantization can change recognition accuracy."
+            else -> "Local transcription quality depends on the recording."
+        }
 }
 
 /** Offline model downloads: resumable, bounded, integrity-checked for Ultra, private storage. */

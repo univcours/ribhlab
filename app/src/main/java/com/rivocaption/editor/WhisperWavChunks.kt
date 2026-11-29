@@ -11,7 +11,6 @@ object WhisperWavChunks {
     const val SAMPLE_RATE = 16_000L
     private const val BYTES_PER_FRAME = 2L
     private const val HEADER_SIZE = 44L
-    private const val CORE_FRAMES = SAMPLE_RATE * 20L
     private const val OVERLAP_FRAMES = SAMPLE_RATE / 2L
 
     data class Window(
@@ -25,12 +24,14 @@ object WhisperWavChunks {
         val coreEndMs get() = coreEndFrame * 1_000L / SAMPLE_RATE
     }
 
-    fun plan(frameCount: Long): List<Window> {
+    fun plan(frameCount: Long, coreSeconds: Int = 20): List<Window> {
         require(frameCount > 0) { "Audio is empty" }
+        require(coreSeconds == 20 || coreSeconds == 30)
+        val coreFrames = SAMPLE_RATE * coreSeconds.toLong()
         val windows = ArrayList<Window>()
         var position = 0L
         while (position < frameCount) {
-            val end = (position + CORE_FRAMES).coerceAtMost(frameCount)
+            val end = (position + coreFrames).coerceAtMost(frameCount)
             windows.add(Window(
                 startFrame = (position - OVERLAP_FRAMES).coerceAtLeast(0L),
                 endFrame = (end + OVERLAP_FRAMES).coerceAtMost(frameCount),
