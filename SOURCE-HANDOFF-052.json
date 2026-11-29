@@ -1,0 +1,554 @@
+{
+  "applicationId": "com.rivocaption.editor",
+  "baseSourceCommit": "add19978bdc3905f924ae94e29ca3fc7ab36799e",
+  "files": [
+    {
+      "path": ".github/signing/rivocaption-ci-debug.jks",
+      "sha256": "ab9b641deb97e3c8d0888203d2f0378b09b85d6ccaba5cbd252f7b9450f97718"
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "174817ea5ad4487b4161853a066dcb29725b9d8a7c5bf364f569405bad424cac"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "3bb74b5aed19c5f41b34ea8feda9dcca7bbf9e8526d9742a73b31831d6384a4f"
+    },
+    {
+      "path": "README.md",
+      "sha256": "9312816d42a24fbb193cb7d66c2804217f4eac7fb3a045cef08b04e5f231c7ad"
+    },
+    {
+      "path": "app/build.gradle.kts",
+      "sha256": "6ce92f2dfc83b69f6aa40b18294659d94d51f9e41dc846eb908c896c3fc29fc6"
+    },
+    {
+      "path": "app/src/main/AndroidManifest.xml",
+      "sha256": "67415febee833cc09062379d392ecc4b8fda044725d109f1915c9f6231e19db5"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/Audio16kResampler.kt",
+      "sha256": "d23b00e27dac8e1da5f4aa72fc12e93a808799c89d3ef047fc2b2c3b137e9ae3"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/Caption.kt",
+      "sha256": "dabc8d3024cca4ce046bc24df29a11e7b9c4ff643214eee2e452eba521c8265f"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/CaptionAppearance.kt",
+      "sha256": "fb8cf2b63f75e2a7811585d4a0a705eb3832fcdb23ecbaaf97e54ab2401dbd97"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/CaptionStyle.kt",
+      "sha256": "3a8763cccff99fd14980e52a50b6197910da8f911b9bef34ae3d3b816591079a"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/CloudTranscriptionClient.kt",
+      "sha256": "cc80ac8de122efe85e970518eabc47896909334c355763dc78956a587ed4e8ff"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/LocalVideoCopy.kt",
+      "sha256": "7e2a65d97a3c7280ebba1133d9915cab2b81fb39015ed2598ff6e5466fd35eb5"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/MainActivity.kt",
+      "sha256": "48c991746a2b451cba3ecd2e1db5ec4fcb94c09a24e958d9204f333ad78e25db"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/ModelDownloadWorker.kt",
+      "sha256": "033b54df9f42f332370cc9d554c9620a06bdad48a5cd59c04834ccbda8090ac1"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/OfflineSpeechEngine.kt",
+      "sha256": "4f27888346acd80ae65fee45e53fd6cfb94022f644bf24035b0d161a5af1aebc"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/OfflineTranslationEngine.kt",
+      "sha256": "cbea6873b14808be6a3541b04e6f328600b66ab746ce683d87de49cc66c4bca5"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/ProjectStorage.kt",
+      "sha256": "8cc4da0549f48e55054dccd5f354ae9cd4be25200f2f6c2969c70bf9a7e17de4"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/RenderProgress.kt",
+      "sha256": "be01527df231d39b060f39039a00787ddc8d997e2161a7d771efcba5bd2c4874"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/RivoCaptionBanner.kt",
+      "sha256": "0ee90b866e9c58e53bc643a05369ddb7628ef5c441e1ce2cc9e00c04b252aa64"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/RivoInterstitialPolicy.kt",
+      "sha256": "903a37b5c84a2d81cf70dd18f7f6ab06706b34fd4033704e2255c0b4be349af1"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/RivoNotifications.kt",
+      "sha256": "1ab43e77084840cff635add38f720eeb3ac9a5f355a94539870bf328b59ecb42"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/RivoPlayUpdateGate.kt",
+      "sha256": "495bd5c778b778f1cba3d5473e5a66316c6ebe3130e444980dc30efb6339a051"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/RivoPlayUpdatePolicy.kt",
+      "sha256": "37d62abf2bb895eb74ab66a3b5e3587f2666edeccb80f772d7d673aee72971a3"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/RivoUiExtraTranslations.kt",
+      "sha256": "c3b1689873c14ff71da27d1ebc5d14719a9e0779e0e103bb9cf94e97052084b3"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/RivoUiHelpSections.kt",
+      "sha256": "4f707388667d041315bb0a508b35d061f892775340c58c58b60488835c8946b0"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/RivoUiLanguage.kt",
+      "sha256": "ec96b205d54fd8e79949ecf56f8a3dd9fd25fc75fb65f93cbde8369c00f7ba03"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/RivoUiProseGlobal.kt",
+      "sha256": "13e1c9554e85425254375c20e90bb9462e7da6694dbfca53af855a4dca8e1119"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/RivoUiTranslations.kt",
+      "sha256": "2352c527a851c483f2277767595fcf396c097e7ef998888c4bf84b0b4163b162"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/RivoUiUpdateMessages.kt",
+      "sha256": "d5537347028b0c6f33d08a23bdb37308b1cc4dba7fd6621241f421d3859feba7"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/SpeechCatalog.kt",
+      "sha256": "7e00dc4c4fa85fa6f3081361f930683b6979d2e6289ebfd239526eaf51eea85a"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/SpeechModelBackup.kt",
+      "sha256": "7e5010e0268640a972b8a4ddbfb8eba325191ba6aebe9c31dc8acba0c2d22555"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/SpeechModelManager.kt",
+      "sha256": "7e77eccdcaf6a23c054897c954db56de78f2e126cebef8d266c99143187d08a2"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/StudioCaptionStyleControls.kt",
+      "sha256": "1f53e904d620c34ab4e8388deb996973ca0eba650eb36a97c8b84d461e0160d5"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/StudioChrome.kt",
+      "sha256": "1ca5269381ea213228ec32df2586f6e9b7527e221b7ad9fc994b0c7b64513f6a"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/StudioHelpContent.kt",
+      "sha256": "d961fa2397d70ae935f60348b7a4ea7a82933366885848d6b80bfc65db96b41b"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/StudioHelpSheet.kt",
+      "sha256": "0af51a78c0fc5fb2ab9bb8d120a3d7588ceadb6a1724698cdb4aced2b796ba18"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/StudioSettingsSheet.kt",
+      "sha256": "9c07e80e3774ecaa361f14e04f41805da72b9650a48e60da0a608586dbf16825"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/StudioVideoPlayer.kt",
+      "sha256": "7938a116b75a52a2ce563da07a7ac97a9dafdb6be9fe0fc70aea2af26d1db043"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/SubtitleCodec.kt",
+      "sha256": "36bd028d63da4394e321e594fe524e3d26fa9629ee15fb2bb48ea4236a8d6ca5"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/TranscriptQuality.kt",
+      "sha256": "e896de6c6003db5f1ac8e5f703f372c818edc49c20971bd21d81b8c9777c2067"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/VideoExporter.kt",
+      "sha256": "c1c75c850d6e6ef51a1427dc9582f6ddadf10b1e395e1091acee4a410e7cb4fc"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/VideoResolution.kt",
+      "sha256": "155abec7ea4dee0968edc0d903fe7bdc7b658dc7565d6414b2061e9a0623dd26"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/WhisperCheckpointStore.kt",
+      "sha256": "11cbf52a097c33d8ed0e2877669ce67f1f9b302bc3d61b635042a7849acb38e7"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/WhisperModelDownloadWorker.kt",
+      "sha256": "8ec4222e26a10b973a34eb36f6a1f8edde3ffea3499ca14c50f7097b6c98ecb9"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/WhisperModelStore.kt",
+      "sha256": "cd73bb75579b6f0effb8fb46a0bd5a279b548a50e012ab6bd3b732eeeb00a019"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/WhisperPerformanceOptions.kt",
+      "sha256": "614cffe2d1e4c2742c58c97cd302c7c8ca5da7c382b93e239b4a425c89930c2c"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/WhisperProgress.kt",
+      "sha256": "6f42f45063bd7ac7d9b4e796fad3f6216fe48ef99ff5c4e4a852b20a7d489603"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/WhisperRecognitionService.kt",
+      "sha256": "ea83d476a16b00168bd44dc360277d49eab4ae3bec5ee6235f5668ae19b75d28"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/WhisperRemoteClient.kt",
+      "sha256": "be0d44957c6dbd62c34cc6521ae72a722834faf7c7ddeea8a761de10c00cd2a4"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/WhisperSilenceGate.kt",
+      "sha256": "dc93354421d74d15e31eca544ee39c8ad22d7e5d1d6edde970ac2d5348f9f246"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/WhisperSpeechEngine.kt",
+      "sha256": "a0b742d8f113bfdea697b51fcd99afcfa0922a08bd1a797e57e77bcc10a3cf53"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/WhisperTaskStore.kt",
+      "sha256": "83f4e5e5baeb43131dc3d78d36c98194a99695e2119f9b249c617ab115310aa4"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/WhisperVideoAudio.kt",
+      "sha256": "b7a868486a93cc69267d029de5cd38bef9c00846c753a0a07e2f0aca0641e878"
+    },
+    {
+      "path": "app/src/main/java/com/rivocaption/editor/WhisperWavChunks.kt",
+      "sha256": "9103dde797fa7b8d2412e3d26d4c951de02ebb9954d0221e1bcb8c8dcb62d69e"
+    },
+    {
+      "path": "app/src/main/res/drawable-nodpi/rivo_launcher_foreground.webp",
+      "sha256": "390741f023b5078d562f8a1b2d20159119de2dcc4bb34e893bf12c37894e69a2"
+    },
+    {
+      "path": "app/src/main/res/drawable-nodpi/rivo_studio_wallpaper.webp",
+      "sha256": "4c8c3c83638a8f24fa69b735a194c1dbe7344d9c91554b044d16c6fcc65b3768"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_launcher_background.xml",
+      "sha256": "4c4d39a3589ad3fc2c1dd6c5bdfa72b2d1f9062ae3c53d1a7a436992df20595a"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_launcher_foreground.xml",
+      "sha256": "535fd770bf8f97279a60ad8b5abaecea8e866429c78c18eb979aeffeb806877b"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_launcher_monochrome.xml",
+      "sha256": "d45ae0d1ea169b35bf6ab71ad581fb85a46360f5eae12800bf5ac6e5354fdcf7"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_ms_add.xml",
+      "sha256": "12f3dd76a2336117e59d5bea9703f806bb9c957bde12364a413eacfcf7d380b7"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_ms_delete.xml",
+      "sha256": "1de341599e7a3d318543b90c7142f9e28d1ebac66f61e1b96f8b11027657dd91"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_ms_download.xml",
+      "sha256": "8f5ef78bbaf838da50942750b50ad2cb42211677001a33783e6f7f4e1a69eb5f"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_ms_edit.xml",
+      "sha256": "301ccaf3742f6a7fe732ad9728f83b6f723100308a444edc7f61b7a24482fb3a"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_ms_folder_open.xml",
+      "sha256": "73edaf34e045764b93baa20dc77cb3de39ff3f092da3c667d75f6349bb8e1fad"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_ms_forward_10.xml",
+      "sha256": "36bfafe17eb2b55f1c7a28ea72519084380364d256f8bdf718a2db9893552ae5"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_ms_fullscreen.xml",
+      "sha256": "b9aa48a21b3d49216c565916aa9ba0d1de5d9a78f79f62f749af29925dd18e7d"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_ms_help.xml",
+      "sha256": "702367fe73af1e42f6f5c71aeeeafd5d442aa4b83083c9dc7c29001a0616d3f2"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_ms_history.xml",
+      "sha256": "ed1986dd9a2a1d0db3f9af002e50e1b45cf6116ae8dc03a90362f6458f7789fe"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_ms_movie.xml",
+      "sha256": "faad3d287d97d552f801fb4a2e97f955c11b493e7c11263822904175f5a8fde1"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_ms_pause.xml",
+      "sha256": "4a159d09894b0a5bc2f55a9e35c65647bfe688ffe4c755e0e7cc490bb498d1fd"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_ms_play_arrow.xml",
+      "sha256": "4a6738a693e2478fad39bf9953502c07d5912a21af4367d7c9694633a5c0b4ad"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_ms_replay_10.xml",
+      "sha256": "2c898b99692921a28754933395f14d5fe0a6d5c4cc655e58d6a4df12f3d9300d"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_ms_settings.xml",
+      "sha256": "7850ebe90360c67c1f91b5ce053ccaba15a56a40a67f33f4edcb5df4a27cfbe1"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_ms_share.xml",
+      "sha256": "34ce26c4388559a559b1ea35da52b4b78a0799a05499ce9917bb0a9708ce9984"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_ms_subtitles.xml",
+      "sha256": "372e9cdabc0080e19d7686ae7367fc53f4b38e5004f5af8fcb084d3f7443ad24"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_ms_translate.xml",
+      "sha256": "55d92af92f7e714d4ba0a94793b9532f4a9ad5d345a822f96f68c155f3c32753"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_ms_volume_off.xml",
+      "sha256": "7e0d8e2d19e42532cf1ef732e2657779cafc5c11492d98a532a32506947d977a"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_ms_volume_up.xml",
+      "sha256": "3975b909fd8e642234c08903c1f7536116790206236292797d863936585acff3"
+    },
+    {
+      "path": "app/src/main/res/drawable/ic_notification.xml",
+      "sha256": "571ce11be43df5700fe0ccfbec874105d6c04f98a293b04281ca8253659a4a44"
+    },
+    {
+      "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+      "sha256": "5cd41f1c836abf5a239f19721b36fb7283a69de70d5eecbce8251db480f52ef1"
+    },
+    {
+      "path": "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml",
+      "sha256": "5cd41f1c836abf5a239f19721b36fb7283a69de70d5eecbce8251db480f52ef1"
+    },
+    {
+      "path": "app/src/main/res/values-ar/rivo_about.xml",
+      "sha256": "46288b07efbd489e32c932e23661a3a4e77164c3f4c6945301a00a0126d6b2f7"
+    },
+    {
+      "path": "app/src/main/res/values-ar/strings.xml",
+      "sha256": "b4095438dbf73343930d91d9a4e7aaafc268ee8028392cd59aa6baa558fdc28a"
+    },
+    {
+      "path": "app/src/main/res/values-de/rivo_about.xml",
+      "sha256": "ea56f0f7ecadf95daf7d29d5c5bd2a73f4d4ca48cf1ac9222feb0cf1562d73ad"
+    },
+    {
+      "path": "app/src/main/res/values-es/rivo_about.xml",
+      "sha256": "e73d8580c55836b13215a18c80d39abb0605234cb82e4698028694403b46d029"
+    },
+    {
+      "path": "app/src/main/res/values-fr/rivo_about.xml",
+      "sha256": "23288cbba7e48d77172274e1fa8aa39839ec45426658b1ee5adc96b1f3934d3f"
+    },
+    {
+      "path": "app/src/main/res/values-hi/rivo_about.xml",
+      "sha256": "f59d93d6313478bcfde0f15d04a86ff96a4595915c266439821ea4d6fb9a3ef9"
+    },
+    {
+      "path": "app/src/main/res/values-id/rivo_about.xml",
+      "sha256": "541df44f636f255d7f93e4bdd19f8f29b20bb3c5c969670e61e3123e9f7670aa"
+    },
+    {
+      "path": "app/src/main/res/values-it/rivo_about.xml",
+      "sha256": "532d109a86932b197b1f4ac0acb1b93f4c202a4c2e09e91395abe4541184636f"
+    },
+    {
+      "path": "app/src/main/res/values-ja/rivo_about.xml",
+      "sha256": "baaa54c3509a1eadd0cbe2adbc85aae0726c677a0b381046c813556419144939"
+    },
+    {
+      "path": "app/src/main/res/values-ko/rivo_about.xml",
+      "sha256": "5e8c76af552d697143a2fa8336e36084f69c0fc45a1fe4c6098b3f57b547e87a"
+    },
+    {
+      "path": "app/src/main/res/values-pt/rivo_about.xml",
+      "sha256": "4984fb49f3f483c3269303e6aa479da1d4de9b16d6e4174fc320da321b566c34"
+    },
+    {
+      "path": "app/src/main/res/values-ru/rivo_about.xml",
+      "sha256": "0ccb1d1c0f0c91a476ff21c0ec7bbfff1665dc62431946b42f19f6413e745822"
+    },
+    {
+      "path": "app/src/main/res/values-tr/rivo_about.xml",
+      "sha256": "6c041ab545edb48238ceaa5c4cd79f3469c637eddadb4af8d9414c93796cfc65"
+    },
+    {
+      "path": "app/src/main/res/values-zh/rivo_about.xml",
+      "sha256": "d0025dd6033d84902a72947a8f205d99d6e855097005ea8da605ccfeef6bb43a"
+    },
+    {
+      "path": "app/src/main/res/values/colors.xml",
+      "sha256": "76334af29a7429f6a5b06965606b6d1aff9aeacc6f212deac59f222373f7f505"
+    },
+    {
+      "path": "app/src/main/res/values/rivo_about.xml",
+      "sha256": "6501bd0810201e78c78af5c6df4b609089d9f01231a05412ad8c7b849d0e65f9"
+    },
+    {
+      "path": "app/src/main/res/values/strings.xml",
+      "sha256": "7189b14b9b4ac7a173395243c481b06698274c21e6bdcfcb119dd72a5bb06d04"
+    },
+    {
+      "path": "app/src/main/res/values/styles.xml",
+      "sha256": "efedea843cf3584bbbb5cab51bc72cc3ccb1b9494b4e9fffcd092a23ba419c61"
+    },
+    {
+      "path": "app/src/test/java/com/rivocaption/editor/Audio16kResamplerTest.kt",
+      "sha256": "a1cf29dbe1c8244f907565ab62499a1de1854a8cd647c42d214d14c53bf1e491"
+    },
+    {
+      "path": "app/src/test/java/com/rivocaption/editor/CaptionAppearanceTest.kt",
+      "sha256": "2d04f1560a0a08d2d345c6e804f7529aa04cf6c30b367f99e23cd29b74604cb4"
+    },
+    {
+      "path": "app/src/test/java/com/rivocaption/editor/CaptionStyleTest.kt",
+      "sha256": "0cf787e5b8c3a001681389a8d15d99be9a07c03ca9149bd3d54c6133f82e1f77"
+    },
+    {
+      "path": "app/src/test/java/com/rivocaption/editor/ModelBackupFormatTest.kt",
+      "sha256": "b335ede568cdf7fdfae64d9606b1fa762898dcc1362b4e28ec2aef5cfc45cdcf"
+    },
+    {
+      "path": "app/src/test/java/com/rivocaption/editor/ProgressAndChunkingTest.kt",
+      "sha256": "0d9de7d04011727344e99da29013abefe08a9569df3c6da8d3d1fedbdb47c690"
+    },
+    {
+      "path": "app/src/test/java/com/rivocaption/editor/RivoInterstitialPolicyTest.kt",
+      "sha256": "2d2f3b36ff217012e9326e1973c53e9fad633dadcbf391c8ad75a57830ef5b52"
+    },
+    {
+      "path": "app/src/test/java/com/rivocaption/editor/RivoPlayUpdatePolicyTest.kt",
+      "sha256": "346450a5ecb4d60dc1bf21a5e3e9e05bbb399df04e1f6d8685233de597e9b88c"
+    },
+    {
+      "path": "app/src/test/java/com/rivocaption/editor/RivoUiLanguageTest.kt",
+      "sha256": "a575a209108292ed10655250b8212fa61bb29929e6afded36e55552ff7c0282a"
+    },
+    {
+      "path": "app/src/test/java/com/rivocaption/editor/SpeechCatalogTest.kt",
+      "sha256": "0b02550fbd2af631cbbfac3141348d5d1e9fc5738988e8c916f204ca2e232c97"
+    },
+    {
+      "path": "app/src/test/java/com/rivocaption/editor/StudioHelpContentTest.kt",
+      "sha256": "b8636a3dd02f10d4e2bb0077addb2a5303ba6350b9a54f97f11733391539c1a0"
+    },
+    {
+      "path": "app/src/test/java/com/rivocaption/editor/SubtitleCodecTest.kt",
+      "sha256": "99de8fccacd6c4f438a8c6e939a1b491298963c601b6c40a048cc40470f796b6"
+    },
+    {
+      "path": "app/src/test/java/com/rivocaption/editor/TranscriptQualityTest.kt",
+      "sha256": "a5027e145eea527750f75a2a3de9035f71668189355741322e63111aafcc2c6b"
+    },
+    {
+      "path": "app/src/test/java/com/rivocaption/editor/VideoResolutionTest.kt",
+      "sha256": "9e05c4885a26a443c2ebac8dd3612a883267a59a50ec72b15bfe132bf6beba10"
+    },
+    {
+      "path": "app/src/test/java/com/rivocaption/editor/WhisperDevicePolicyTest.kt",
+      "sha256": "60dfa5bbadd054abc949f235d2107c0df83e38b407deee16d01a56519b7ce2dc"
+    },
+    {
+      "path": "app/src/test/java/com/rivocaption/editor/WhisperModelDownloadWorkerTest.kt",
+      "sha256": "41f594c0fbfa1a233bacfcfd795658b50bd05088922ae640b23f2fe7eeeb1930"
+    },
+    {
+      "path": "app/src/test/java/com/rivocaption/editor/WhisperPerformanceOptionsTest.kt",
+      "sha256": "2de5c49da9a7406d23ff5ea85185ca366c430fe608337eae29e9ef101f08541b"
+    },
+    {
+      "path": "app/src/testDebug/java/com/rivocaption/editor/TestAdMobConfigTest.kt",
+      "sha256": "9af641b7582657a35a340daf06f271e5d5202c2abb3b53248b5e3ffeddebd798"
+    },
+    {
+      "path": "branding/README.md",
+      "sha256": "61dca999427a73c94c83b132212b1539937e569886b4bb87950a338db3eabdb9"
+    },
+    {
+      "path": "branding/RivoCaption-PlayStore-512.png",
+      "sha256": "952c49aaf96c9494f45403029ebc976a7cf938335531189789d78a87ab03f32a"
+    },
+    {
+      "path": "build.gradle.kts",
+      "sha256": "97cca80655edfa5c940402f37fc49e78cf9e89116db01b5297430105367debdd"
+    },
+    {
+      "path": "gradle.properties",
+      "sha256": "9a6bc199d67e200b22c2272961873cf57ecb1562f2f809cc9d694f3ddc4e4708"
+    },
+    {
+      "path": "gradle/wrapper/gradle-wrapper.properties",
+      "sha256": "9f3a121813232c9769a6c513d0d9da881ca20cf7855c2d4b7a24482ee46a415e"
+    },
+    {
+      "path": "settings.gradle.kts",
+      "sha256": "4efad8eab98576947b5016e4766cc76f829e23c8766360e654fcaf0846708cb8"
+    },
+    {
+      "path": "tools/qa/audit_native_16k.py",
+      "sha256": "e37417ce394ef80f965f201142cb72df935bfad60f3e4d8d83b169e5d43b605b"
+    },
+    {
+      "path": "tools/qa/capture_media_processing043.py",
+      "sha256": "e0a2d6084302ca61d8e48cc99f7a20beba24f813f772aa95b269b9efe903a25c"
+    },
+    {
+      "path": "tools/qa/check_audit042.py",
+      "sha256": "6276c3198dc6420bbaef97dcb0390e978abe94acfd9c1f81084e8cdc7909331c"
+    },
+    {
+      "path": "tools/qa/check_background_whisper.py",
+      "sha256": "571b403484c620b68a02d8f4aeb41cbb42114e3edac2967009ff9de837b4c6bd"
+    },
+    {
+      "path": "tools/qa/check_brand043.py",
+      "sha256": "7f756b602c49761a29c1760ea376a78a526718f5f400ac7a6540e56dfaec79f4"
+    },
+    {
+      "path": "tools/qa/check_compact_ui.py",
+      "sha256": "998b550e6deddfcf91f0dc631af106b75f52af4288239d1abf974ef30475be93"
+    },
+    {
+      "path": "tools/qa/check_progress_039.py",
+      "sha256": "2b8ca7b9cf1e1759b08da24746304803ac10ddfa4ab4720cf51a0ce0df1d4514"
+    },
+    {
+      "path": "tools/qa/check_settings040.py",
+      "sha256": "7a548cce82083aca9134be2e42a56a4b750fb7bed607265638fa387ebf2753c7"
+    },
+    {
+      "path": "tools/qa/check_store_launcher_parity043.py",
+      "sha256": "b26c8c0e16d2be1da9fd42b982431ea8aafb78ae17eeadc01bab1e709c35d1d8"
+    },
+    {
+      "path": "tools/qa/check_store_launcher_parity044.py",
+      "sha256": "7d1b1af32505e9481a6baf4951aa5d9ff8e1e9bc5042e1a4d717dae7fe21e6b2"
+    },
+    {
+      "path": "tools/qa/check_store_launcher_parity045.py",
+      "sha256": "f13572551c692b394d63cca6d2e032868d9442f39528d64e1b4541286cca6ecc"
+    },
+    {
+      "path": "tools/qa/check_transcription_lifecycle047.py",
+      "sha256": "4ec688da5a9ba8a7b078be68c5297d35cd16bcdf8d2d5a9ddee6ac4f6b2e8bff"
+    },
+    {
+      "path": "tools/qa/check_ui041.py",
+      "sha256": "11ab54e0f016590c059d7ef54d15fa139d50ad2f2cb86432e502159baf72ca03"
+    },
+    {
+      "path": "tools/qa/check_ui_localization.py",
+      "sha256": "5081c0a4a93df0f744e9d11fcf52863dacdb002df5840c6998cb106b3157fd81"
+    }
+  ],
+  "sourceBuildCommit": "977b65800061830ec92d4704d910ce5870a3e0c4",
+  "sourceTreeSha256": "1d920bb7e58d7f2e3b55e6260d5b626e555eafff0b45a77016dc7f1dbfe699e1",
+  "versionCode": 26,
+  "versionName": "0.4.12"
+}
