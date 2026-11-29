@@ -49,8 +49,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
@@ -281,6 +283,7 @@ private fun RivoCaptionApp(
     var projectMenu by remember { mutableStateOf(false) }
     var studioTab by remember { mutableStateOf(StudioPanel.AI) }
     var settingsOpen by remember { mutableStateOf(false) }
+    var helpOpen by remember { mutableStateOf(false) }
     var previewExpanded by remember { mutableStateOf(false) }
     var translationExpanded by remember { mutableStateOf(false) }
     var seekTargetMs by remember { mutableStateOf<Long?>(null) }
@@ -341,6 +344,7 @@ private fun RivoCaptionApp(
         taskStore.save(next)
         whisperTask = next
         speechBusy = true
+        status = null // Old model-download notices are irrelevant once Whisper resumes.
         speechPhase = next.phase
         sendWhisperAction(WhisperAsrIpc.ACTION_RESUME)
     }
@@ -893,6 +897,7 @@ private fun RivoCaptionApp(
             taskStore.save(task)
             whisperTask = task
             speechBusy = true
+            status = null // Clear stale "model download queued" as transcription starts.
             speechProgress = 0
             speechPhase = task.phase
             whisperEtaMs = null
@@ -1041,13 +1046,19 @@ private fun RivoCaptionApp(
                             .padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        // Keep all primary actions reachable on narrow portrait phones.
+                        val phoneWidth = LocalConfiguration.current.screenWidthDp
                         Text("RivoCaption", color = gold,
-                            fontWeight = FontWeight.ExtraBold, fontSize = 16.sp,
-                            maxLines = 1)
-                        Spacer(Modifier.width(7.dp))
-                        Text("STUDIO", style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.weight(1f))
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = if (phoneWidth < 350) 14.sp else 16.sp,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (phoneWidth >= 425) {
+                            Spacer(Modifier.width(7.dp))
+                            Text("STUDIO", style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.width(7.dp))
+                        }
                         if (recentProjects.isNotEmpty()) {
                             Box {
                                 IconButton(onClick = { projectMenu = true }, modifier = Modifier.size(36.dp)) {
@@ -1090,16 +1101,14 @@ private fun RivoCaptionApp(
                                 }
                             }
                         }
-                        if (videoUri == null) {
-                            IconButton(
-                                onClick = { shareRivoCaption(context) },
-                                modifier = Modifier.size(44.dp)
-                            ) {
-                                Icon(painterResource(R.drawable.ic_ms_share),
-                                    contentDescription = stringResource(R.string.rivo_share_title),
-                                    tint = Color(0xFFFFE3A0),
-                                    modifier = Modifier.size(22.dp))
-                            }
+                        IconButton(
+                            onClick = { helpOpen = true },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(painterResource(R.drawable.ic_ms_help),
+                                contentDescription = "Help: guide to all settings",
+                                tint = StudioFeatureColors.speech,
+                                modifier = Modifier.size(20.dp))
                         }
                         IconButton(
                             onClick = { settingsOpen = true },
@@ -1276,6 +1285,17 @@ private fun RivoCaptionApp(
                                 Text(videoWhisperTask.phase,
                                     style = MaterialTheme.typography.labelSmall,
                                     maxLines = 2)
+                                if (videoWhisperTask.active()) {
+                                    Text(
+                                        "Elapsed " + WhisperProgress.clock(whisperElapsedMs) +
+                                            " · " + (whisperEtaMs?.let {
+                                                "≈" + WhisperProgress.clock(it) + " remaining"
+                                            } ?: "Estimating remaining time…"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2
+                                    )
+                                }
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     if (videoWhisperTask.active()) {
                                         OutlinedButton(
@@ -1495,7 +1515,7 @@ private fun RivoCaptionApp(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("AI TRANSCRIPTION",
+                                    Text("AI MODEL & LANGUAGE",
                                         color = StudioFeatureColors.speech,
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold)
@@ -1544,6 +1564,10 @@ private fun RivoCaptionApp(
                                             color = MaterialTheme.colorScheme.error,
                                             style = MaterialTheme.typography.bodySmall)
                                     }
+                                    // One single transcription control surface lives above
+                                    // all tabs. Do not repeat Start/Pause/Resume here.
+                                    if (videoWhisperTask?.active() != true &&
+                                        videoWhisperTask?.paused() != true) {
                                     Button(
                                         modifier = Modifier.fillMaxWidth().height(40.dp),
                                         enabled = !speechBusy && !translationBusy &&
@@ -1577,6 +1601,7 @@ private fun RivoCaptionApp(
                                                 else -> "Download model & transcribe"
                                             }, fontSize = 12.sp, maxLines = 1
                                         )
+                                    }
                                     }
                                     if (whisperDownloading) {
                                         LinearProgressIndicator(
@@ -1639,7 +1664,9 @@ private fun RivoCaptionApp(
                                             style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
-                                if (speechBusy) {
+                                // Whisper has the persistent progress card above the tabs.
+                                // Cloud and Vosk have no such card and keep local progress.
+                                if (speechBusy && (cloudMode || !whisperMode)) {
                                     LinearProgressIndicator(
                                         progress = { speechProgress.coerceIn(0, 99) / 100f },
                                         modifier = Modifier.fillMaxWidth().height(5.dp))
@@ -2021,6 +2048,9 @@ private fun RivoCaptionApp(
                     }
                 }
             )
+        }
+        if (helpOpen) {
+            StudioHelpSheet(onDismiss = { helpOpen = false })
         }
         if (settingsOpen) {
             StudioSettingsSheet(

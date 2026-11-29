@@ -10,8 +10,8 @@ android {
         applicationId = "com.rivocaption.editor"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.4.8"
+        versionCode = 23
+        versionName = "0.4.9"
     }
     // Owner-provided AdMob identifiers, verified from the supplied console screenshots.
     // DEBUG always uses Google test ad units, never live monetization.
