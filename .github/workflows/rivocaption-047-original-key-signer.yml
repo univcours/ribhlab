@@ -1,15 +1,6 @@
 name: RivoCaption 0.4.7 code21 original-key signer
 on:
   workflow_dispatch:
-    inputs:
-      expected_source_commit:
-        description: Pinned RivoCaption code21 source commit
-        required: true
-        type: string
-      expected_unsigned_sha256:
-        description: SHA256 of original unsigned release AAB
-        required: true
-        type: string
 permissions:
   contents: write
 concurrency:
@@ -18,82 +9,88 @@ concurrency:
 jobs:
   sign:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 65
     env:
       GH_TOKEN: ${{ github.token }}
       RIVO_KEY_B64: ${{ secrets.RIVO_CORRECT_KEYSTORE_BASE64 }}
       RIVO_KEY_PASS: ${{ secrets.RIVO_CORRECT_KEY_PASSWORD }}
-      SOURCE_COMMIT: ${{ inputs.expected_source_commit }}
-      EXPECTED_AAB_SHA256: ${{ inputs.expected_unsigned_sha256 }}
+      SOURCE_COMMIT: aa5ae043c30c3b6a423981eb3c153d68ed193057
+      EXPECTED_SOURCE_TREE_SHA256: e86486f7a00953962f3d7414672aeb7d4d130f3b563502160ce06b3005d14e3b
       EXPECTED_UPLOAD_CERT: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
-      - name: Obtain exact unsigned code21 transfer
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '9.3.1'}
+      - name: Checkout exact RivoCaption source
         uses: actions/checkout@v4
         with:
-          ref: handoff/rivocaption-047-code21-bundle-20261128
-          path: handoff-047
+          ref: handoff/rivocaption-047-code21-source-20261128
+          path: source-047
           persist-credentials: false
-      - name: Reassemble verified AAB only from matching source, version and per-chunk SHA256
+      - name: Verify SHA256 of every transferred source file and version 21
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p unsigned-047 signed-047
+          cd source-047
           python3 - <<'PY'
-          import hashlib,json,os,re
-          from pathlib import Path
-          m=json.loads(Path('handoff-047/MANIFEST.json').read_text(encoding='utf-8-sig'))
-          source=os.environ['SOURCE_COMMIT'].lower()
-          expected=os.environ['EXPECTED_AAB_SHA256'].lower()
-          assert re.fullmatch(r'[a-f0-9]{40}',source) and re.fullmatch(r'[a-f0-9]{64}',expected)
-          assert source=='aa5ae043c30c3b6a423981eb3c153d68ed193057', 'unexpected source commit'
+          import hashlib,json,os,pathlib
+          m=json.loads(pathlib.Path('SOURCE-HANDOFF.json').read_text())
           assert m['applicationId']=='com.rivocaption.editor'
-          assert m['versionName']=='0.4.7' and m['versionCode']==21
-          assert m['sourceBuildCommit']==source
-          assert m['unsignedAabSha256']==expected
-          parts=m['parts']
-          assert 1<=len(parts)<=20
-          dst=Path('unsigned-047/RivoCaption-0.4.7-UNSIGNED.aab')
-          sha=hashlib.sha256()
-          with dst.open('wb') as output:
-              for i,p in enumerate(parts):
-                  name=f'RivoCaption-0.4.7-UNSIGNED.aab.part{i:03d}'
-                  assert p['name']==name
-                  content=(Path('handoff-047')/name).read_bytes()
-                  assert 0<len(content)<=4*1024*1024
-                  assert len(content)==p['bytes']
-                  assert hashlib.sha256(content).hexdigest()==p['sha256']
-                  sha.update(content)
-                  output.write(content)
-          assert dst.stat().st_size()==m['unsignedAabBytes']
-          assert sha.hexdigest()==expected, 'AAB checksum mismatch'
-          Path('signed-047/SOURCE-IDENTITY-047.txt').write_text(
-              f'PACKAGE=com.rivocaption.editor\nVERSION_NAME=0.4.7\nVERSION_CODE=21\n'
-              f'SOURCE_BUILD_COMMIT={source}\nUNSIGNED_AAB_SHA256={expected}\n'
-              'AAB_SIGNATURE=ORIGINAL_KEY\n')
-          print('RIVOCAPTION_047_UNSIGNED_AAB_CHUNKS_VERIFIED=TRUE')
+          assert m['versionCode']==21 and m['versionName']=='0.4.7'
+          assert m['sourceBuildCommit']==os.environ['SOURCE_COMMIT']
+          assert m['sourceTreeSha256']==os.environ['EXPECTED_SOURCE_TREE_SHA256']
+          entries=m['files']
+          assert len(entries)==104
+          result=[]
+          for entry in entries:
+              path=pathlib.Path(entry['path'])
+              assert not path.is_absolute() and '..' not in path.parts and path.is_file()
+              digest=hashlib.sha256(path.read_bytes()).hexdigest()
+              assert digest==entry['sha256'], f'tampered source {path}'
+              result.append(entry['path']+'\0'+digest)
+          assert hashlib.sha256('\n'.join(result).encode()).hexdigest()==m['sourceTreeSha256']
+          gradle=pathlib.Path('app/build.gradle.kts').read_text()
+          manifest=pathlib.Path('app/src/main/AndroidManifest.xml').read_text()
+          assert 'applicationId = "com.rivocaption.editor"' in gradle
+          assert 'versionCode = 21' in gradle and 'versionName = "0.4.7"' in gradle
+          assert 'android:screenOrientation="portrait"' in manifest
+          print('RIVOCAPTION_047_SOURCE_TREE_VERIFIED=TRUE')
           PY
-          unzip -t unsigned-047/RivoCaption-0.4.7-UNSIGNED.aab | tail -n 2
-          unzip -Z1 unsigned-047/RivoCaption-0.4.7-UNSIGNED.aab | grep -Fx base/manifest/AndroidManifest.xml
-          if jarsigner -verify unsigned-047/RivoCaption-0.4.7-UNSIGNED.aab 2>&1 | grep -Fq 'jar verified'; then
-            echo 'Input unexpectedly signed'; exit 1
-          fi
-      - name: Restore original upload certificate and match Play fingerprint
+          python3 tools/qa/check_transcription_lifecycle047.py
+      - name: Install Android SDK and build release bundle with unit tests
         shell: bash
         run: |
           set -euo pipefail
-          test -n "${RIVO_KEY_B64:-}" && test -n "${RIVO_KEY_PASS:-}"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -r | head -n1)"
+          "$SDKMANAGER" --install 'platforms;android-37.0' 'build-tools;36.0.0'
+          cd source-047
+          gradle --no-daemon :app:testDebugUnitTest :app:bundleRelease
+          test -s app/build/outputs/bundle/release/app-release.aab
+          BC="$(find app/build/generated -path '*/release/*' -name BuildConfig.java -print -quit)"
+          test -s "$BC"
+          grep -Fq 'ca-app-pub-7945572016731367~3486566748' "$BC"
+          grep -Fq 'ca-app-pub-7945572016731367/5530149847' "$BC"
+          grep -Fq 'ca-app-pub-7945572016731367/8052371400' "$BC"
+          grep -Eq 'ADMOB_ENABLED = true;' "$BC"
+          unzip -t app/build/outputs/bundle/release/app-release.aab | tail -n2
+          unzip -Z1 app/build/outputs/bundle/release/app-release.aab | grep -Fx base/manifest/AndroidManifest.xml
+          if jarsigner -verify app/build/outputs/bundle/release/app-release.aab 2>&1 | grep -Fq 'jar verified'; then
+            echo 'Input unexpectedly pre-signed'; exit 1
+          fi
+          mkdir -p ../signed-047
+          sha256sum app/build/outputs/bundle/release/app-release.aab | cut -d' ' -f1 > ../signed-047/unsigned-sha256
+      - name: Verify original Play upload certificate, sign and verify 0.4.7 code21
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$RIVO_KEY_B64" && test -n "$RIVO_KEY_PASS"
           umask 077
           printf '%s' "$RIVO_KEY_B64" | base64 --decode > "$RUNNER_TEMP/rivo-original.p12"
           chmod 600 "$RUNNER_TEMP/rivo-original.p12"
           keytool -list -v -storetype PKCS12 -keystore "$RUNNER_TEMP/rivo-original.p12" -storepass:env RIVO_KEY_PASS -alias key0 | grep -F "SHA1: $EXPECTED_UPLOAD_CERT"
-      - name: Sign code21 with original upload key, never debug key
-        shell: bash
-        run: |
-          set -euo pipefail
-          cp unsigned-047/RivoCaption-0.4.7-UNSIGNED.aab signed-047/RivoCaption-0.4.7-ORIGINAL-KEY-SIGNED.aab
+          cp source-047/app/build/outputs/bundle/release/app-release.aab signed-047/RivoCaption-0.4.7-ORIGINAL-KEY-SIGNED.aab
           jarsigner -keystore "$RUNNER_TEMP/rivo-original.p12" -storetype PKCS12 \
             -storepass:env RIVO_KEY_PASS -keypass:env RIVO_KEY_PASS \
             -sigalg SHA256withRSA -digestalg SHA-256 \
@@ -102,21 +99,24 @@ jobs:
           grep -Fq 'jar verified' "$RUNNER_TEMP/verify047.txt"
           keytool -printcert -jarfile signed-047/RivoCaption-0.4.7-ORIGINAL-KEY-SIGNED.aab | grep -F "SHA1: $EXPECTED_UPLOAD_CERT"
           (cd signed-047 && sha256sum RivoCaption-0.4.7-ORIGINAL-KEY-SIGNED.aab > SHA256SUMS.txt)
-      - name: Publish private original-key signed Play candidate
+          UNSIGNED="$(cat signed-047/unsigned-sha256)"
+          printf 'PACKAGE=com.rivocaption.editor\nVERSION_NAME=0.4.7\nVERSION_CODE=21\nSOURCE_BUILD_COMMIT=%s\nUNSIGNED_AAB_SHA256=%s\nAAB_SIGNATURE=ORIGINAL_KEY\n' \
+            "$SOURCE_COMMIT" "$UNSIGNED" > signed-047/SOURCE-IDENTITY-047.txt
+          echo RIVOCAPTION_047_ORIGINAL_KEY_CERTIFICATE_MATCHED=TRUE >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish signed AAB to private GitHub release for native Play publisher
         shell: bash
         run: |
           set -euo pipefail
           TAG=rivocaption-v0.4.7-code21-original-key-signed
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo 'Signed 0.4.7 release already exists; refusing overwrite'; exit 1
+            echo 'Signed code21 release exists, refusing overwrite'; exit 1
           fi
           gh release create "$TAG" \
             signed-047/RivoCaption-0.4.7-ORIGINAL-KEY-SIGNED.aab \
             signed-047/SHA256SUMS.txt signed-047/SOURCE-IDENTITY-047.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title 'RivoCaption 0.4.7 code21 - original key signed Play candidate' \
-            --notes 'From pinned source aa5ae043c30c3b6a423981eb3c153d68ed193057, original Google Play certificate verified. Must be separately published and verified by Play API.'
-          echo RIVOCAPTION_047_ORIGINAL_CERTIFICATE_SIGNED=TRUE >> "$GITHUB_STEP_SUMMARY"
+            --title 'RivoCaption 0.4.7 code21 original key signed Play candidate' \
+            --notes 'Source SHA aa5ae043c30c3b6a423981eb3c153d68ed193057, original Play upload cert validated. Must be published and independently verified via Play API.'
       - name: Destroy temporary signing key
         if: always()
         shell: bash
