@@ -65,6 +65,17 @@ jobs:
           assert 'Skip completely silent chunks' in settings and 'Adaptive CPU threads' in settings
           print("RIVOCAPTION_048_SOURCE_VERIFIED=TRUE")
           PY
+          # Re-use the code21 lifecycle contract with only its version invariant
+          # adapted to code22. The app files are not edited.
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("tools/qa/check_transcription_lifecycle047.py")
+          source=p.read_text()
+          assert "'versionCode = 21'" in source and "'versionName = \\"0.4.7\\"'" in source
+          source=source.replace("'versionCode = 21'","'versionCode = 22'")
+          source=source.replace("'versionName = \\"0.4.7\\"'","'versionName = \\"0.4.8\\"'")
+          p.write_text(source)
+          PY
           python3 tools/qa/check_transcription_lifecycle047.py
       - name: Install Android SDK, build Release APK and run tests
         shell: bash
