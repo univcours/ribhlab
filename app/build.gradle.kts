@@ -10,8 +10,8 @@ android {
         applicationId = "com.rivocaption.editor"
         minSdk = 26
         targetSdk = 36
-        versionCode = 24
-        versionName = "0.4.10"
+        versionCode = 25
+        versionName = "0.4.11"
     }
     // Owner-provided AdMob identifiers, verified from the supplied console screenshots.
     // DEBUG always uses Google test ad units, never live monetization.
@@ -116,6 +116,8 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("androidx.compose.runtime:runtime-livedata")
     implementation("com.google.mlkit:translate:17.0.3")
+    // Official Google Play updates. Never sideload or self-install new APKs.
+    implementation("com.google.android.play:app-update:2.1.0")
     implementation("com.google.android.gms:play-services-ads:25.4.0")
     implementation("com.google.android.ump:user-messaging-platform:4.0.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0")

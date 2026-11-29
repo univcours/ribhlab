@@ -23,6 +23,7 @@ import com.google.android.ump.UserMessagingPlatform
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.IntentSenderRequest
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.work.WorkInfo
@@ -82,6 +83,7 @@ class MainActivity : ComponentActivity() {
     private var adsReady by mutableStateOf(false)
     private var privacyOptionRequired by mutableStateOf(false)
     private var mobileAdsInitialized = false
+    private lateinit var playUpdateGate: RivoPlayUpdateGate
     private var interstitial: InterstitialAd? = null
     private var interstitialLoading = false
     private var interstitialLoadedAtElapsedMs = 0L
@@ -103,6 +105,11 @@ class MainActivity : ComponentActivity() {
             "has_shown_interstitial", lastInterstitialAtMs > 0L
         )
         RivoNotifications.createChannels(this)
+        // Register launcher before the activity enters STARTED state.
+        val updateLauncher = registerForActivityResult(
+            ActivityResultContracts.StartIntentSenderForResult()
+        ) { result -> playUpdateGate.onUpdateResult(result.resultCode) }
+        playUpdateGate = RivoPlayUpdateGate(this, updateLauncher)
         setContent {
             RivoCaptionApp(
                 showAds = adsReady,
@@ -126,8 +133,66 @@ class MainActivity : ComponentActivity() {
                 },
                 onSuccessfulExport = { onVideoExportCompleted() }
             )
+            if (playUpdateGate.required) {
+                // Google Play decides whether an update exists, not a local
+                // version constant. The non-dismissible dialog keeps editing
+                // blocked online, but the gate lifts it when offline.
+                MaterialTheme {
+                    AlertDialog(
+                        onDismissRequest = {},
+                        title = { Text("RivoCaption update required") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(playUpdateGate.status)
+                                Text("An updated version is available through Google Play. " +
+                                    "Install it to keep using the online app. " +
+                                    "Without an internet connection, you can still " +
+                                    "access your offline projects.")
+                                if (playUpdateGate.updateVersion > 0) {
+                                    Text("Google Play version: " +
+                                        playUpdateGate.updateVersion,
+                                        style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            Button(onClick = { playUpdateGate.updateNow() }) {
+                                Text(if (playUpdateGate.immediateAllowed)
+                                    "Update now" else "Open Google Play")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { finish() }) { Text("Exit") }
+                        },
+                        properties = DialogProperties(
+                            dismissOnBackPress = false,
+                            dismissOnClickOutside = false
+                        )
+                    )
+                }
+            }
         }
         if (BuildConfig.ADMOB_ENABLED) requestAdConsent()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        playUpdateGate.start()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        playUpdateGate.resume()
+    }
+
+    override fun onPause() {
+        playUpdateGate.pause()
+        super.onPause()
+    }
+
+    override fun onStop() {
+        playUpdateGate.stop()
+        super.onStop()
     }
 
     private fun requestAdConsent() {
@@ -279,6 +344,9 @@ private fun RivoCaptionApp(
     var captionStyle by remember {
         mutableStateOf(CaptionStyle.safeFrom(previous?.style))
     }
+    var captionAppearance by remember {
+        mutableStateOf(previous?.appearance?.sanitized() ?: CaptionAppearance())
+    }
     var outputResolution by remember { mutableStateOf(VideoResolution.ORIGINAL) }
     var projectMenu by remember { mutableStateOf(false) }
     var studioTab by remember { mutableStateOf(StudioPanel.AI) }
@@ -390,16 +458,26 @@ private fun RivoCaptionApp(
                         if (finished?.complete == true) {
                             // Save to the existing project archive before marking consumed.
                             val cleaned = finished.captions
-                            store.save(SavedProject(latest.videoUri, cleaned, emptyList(),
-                                captionStyle.name))
-                            captions.clear()
-                            originalCaptions.clear()
-                            captions.addAll(cleaned)
+                            if (cleaned.isNotEmpty()) {
+                                store.save(SavedProject(latest.videoUri, cleaned, emptyList(),
+                                    captionStyle.name, captionAppearance.sanitized()))
+                            }
+                            // Whisper can return no segments with a mismatched
+                            // language or silent audio. Never silently erase
+                            // existing captions in that case.
+                            if (cleaned.isNotEmpty()) {
+                                captions.clear()
+                                originalCaptions.clear()
+                                captions.addAll(cleaned)
+                            }
                             lastAppliedWhisperId = latest.id
                             taskStore.save(latest.copy(state = "COMPLETED_APPLIED"))
                             whisperTask = taskStore.read()
                             studioTab = StudioPanel.CAPTIONS
-                            status = "Transcription recovered and saved · " +
+                            status = if (cleaned.isEmpty())
+                                "Whisper completed but recognized no speech. " +
+                                    "Try Auto / Darija or a lighter speech model."
+                            else "Transcription recovered and saved · " +
                                 cleaned.size + " caption segments"
                         }
                     }
@@ -411,12 +489,23 @@ private fun RivoCaptionApp(
     BackHandler(enabled = whisperTask?.active() == true) {
         exitDuringWhisper = true
     }
-    var speechProfile by remember { mutableStateOf(SpeechCatalog.profile("en")) }
     var whisperMode by remember { mutableStateOf(true) }
     val transcriptionPrefs = remember(context) {
         context.applicationContext.getSharedPreferences(
             "rivocaption_transcription", android.content.Context.MODE_PRIVATE
         )
+    }
+    var speechProfile by remember {
+        mutableStateOf(
+            runCatching {
+                SpeechCatalog.profile(
+                    transcriptionPrefs.getString("spoken_language", "auto") ?: "auto")
+            }.getOrDefault(SpeechCatalog.profile("auto"))
+        )
+    }
+    LaunchedEffect(speechProfile) {
+        transcriptionPrefs.edit()
+            .putString("spoken_language", speechProfile.code).apply()
     }
     var whisperQuality by remember {
         mutableStateOf(
@@ -570,7 +659,8 @@ private fun RivoCaptionApp(
             }.isSuccess
             runCatching {
                 store.save(SavedProject(videoUri?.toString().orEmpty(),
-                    captions.toList(), originalCaptions.toList(), captionStyle.name))
+                    captions.toList(), originalCaptions.toList(),
+                    captionStyle.name, captionAppearance.sanitized()))
             }
             videoUri = uri
             studioTab = StudioPanel.AI
@@ -671,6 +761,7 @@ private fun RivoCaptionApp(
                     sourceUri = source,
                     captions = captions.toList(),
                     style = captionStyle,
+                    appearance = captionAppearance.sanitized(),
                     resolution = outputResolution,
                     onComplete = complete@{ file ->
                         // Cancelled/stale renders must never save to a newer destination.
@@ -998,11 +1089,11 @@ private fun RivoCaptionApp(
 
     val snapshot = captions.toList()
     val sourceSnapshot = originalCaptions.toList()
-    LaunchedEffect(videoUri, snapshot, sourceSnapshot, captionStyle) {
+    LaunchedEffect(videoUri, snapshot, sourceSnapshot, captionStyle, captionAppearance) {
         delay(300)
         runCatching {
             store.save(SavedProject(videoUri?.toString().orEmpty(), snapshot, sourceSnapshot,
-                captionStyle.name))
+                captionStyle.name, captionAppearance.sanitized()))
             recentProjects = store.listProjects()
         }.onFailure { status = "Could not save project" }
     }
@@ -1082,7 +1173,8 @@ private fun RivoCaptionApp(
                                                             videoUri?.toString().orEmpty(),
                                                             captions.toList(),
                                                             originalCaptions.toList(),
-                                                            captionStyle.name
+                                                            captionStyle.name,
+                                                            captionAppearance.sanitized()
                                                         ))
                                                     }
                                                     speechJob?.cancel()
@@ -1093,6 +1185,8 @@ private fun RivoCaptionApp(
                                                     originalCaptions.clear()
                                                     originalCaptions.addAll(loaded.originalCaptions)
                                                     captionStyle = CaptionStyle.safeFrom(loaded.style)
+                                                    captionAppearance = loaded.appearance.sanitized()
+                                                    seekTargetMs = 0L
                                                     status = "Restored a saved video project"
                                                 } else status = "Project could not be restored"
                                             }
@@ -1225,6 +1319,8 @@ private fun RivoCaptionApp(
                         uri = videoUri!!,
                         captions = captions,
                         style = captionStyle,
+                        appearance = captionAppearance.sanitized(),
+                        showStyleSample = studioTab == StudioPanel.STYLE,
                         seekToMs = seekTargetMs,
                         maxPreviewHeight = previewCap,
                         onPositionChanged = { positionMs = it },
@@ -1314,17 +1410,24 @@ private fun RivoCaptionApp(
                                         "Session since start " +
                                             WhisperProgress.clock(whisperElapsedMs) +
                                             " · " + (whisperEtaMs?.let {
-                                                "≈" + WhisperProgress.clock(it) + " remaining"
-                                            } ?: "ETA after first part"),
+                                                "≈" + WhisperProgress.clock(it) +
+                                                    " remaining (estimated)"
+                                            } ?: if (videoWhisperTask.percent > 0)
+                                                "Recalculating ETA from completed parts"
+                                                else "ETA after first part"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 2
                                     )
                                     if (partStarted > 0L && partElapsed >= 120_000L) {
                                         Text(
-                                            "This part is very slow. Pause waits until the part " +
-                                                "finishes. You can Cancel, then choose 10 sec " +
-                                                "chunks or the Accurate model in Settings.",
+                                            "Whisper is taking much longer than real-time. " +
+                                                "Pause waits until this part ends. " +
+                                                (if (videoWhisperTask.chunkSeconds > 10)
+                                                    "Cancel and try 10 sec chunks or Accurate."
+                                                 else "You already use 10 sec chunks; " +
+                                                    "try the lighter Accurate or Fast model.") +
+                                                " Select Auto or Darija for Moroccan speech.",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.error,
                                             maxLines = 3
@@ -1466,29 +1569,16 @@ private fun RivoCaptionApp(
                     if (studioTab == StudioPanel.STYLE) {
                     item {
                         ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                            Column(
-                                modifier = Modifier.padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Text("CAPTION STYLE", color = StudioFeatureColors.styles,
-                                    style = MaterialTheme.typography.labelMedium)
-                                Text("Style is applied to preview and exported MP4",
-                                    style = MaterialTheme.typography.bodySmall)
-                                Row(
-                                    modifier = Modifier.fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    CaptionStyle.entries.forEach { preset ->
-                                        CompactStudioChip(
-                                            label = preset.title,
-                                            selected = captionStyle == preset,
-                                            onClick = { captionStyle = preset },
-                                            accent = StudioFeatureColors.styles
-                                        )
-                                    }
-                                }
-                            }
+                            StudioCaptionStyleControls(
+                                preset = captionStyle,
+                                appearance = captionAppearance.sanitized(),
+                                onPreset = { chosen ->
+                                    captionStyle = chosen
+                                    // Changing preset restores its colors, retaining placement and size.
+                                    captionAppearance = captionAppearance.resetColors()
+                                },
+                                onAppearance = { captionAppearance = it.sanitized() }
+                            )
                         }
                     }
                     }

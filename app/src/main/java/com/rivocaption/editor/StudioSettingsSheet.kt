@@ -110,7 +110,10 @@ fun StudioSettingsSheet(
                     modifier = Modifier.fillMaxWidth().height(36.dp),
                     contentPadding = PaddingValues(horizontal = 8.dp)
                 ) {
-                    Text("Language: " + profile.title + "  ▾",
+                    Text("Language: " +
+                        (if (whisperMode && profile.code == "en")
+                            "English (language locked, NOT faster)"
+                         else profile.title) + "  ▾",
                         maxLines = 1, style = MaterialTheme.typography.labelMedium)
                 }
                 DropdownMenu(expanded = languageMenu,
@@ -129,6 +132,12 @@ fun StudioSettingsSheet(
                 }
             }
             if (!cloudMode && whisperMode) {
+                if (profile.code == "en") {
+                    Text("English is a recognition language, NOT a fast mode. " +
+                        "For Moroccan Darija use الدارجة, or Auto to detect speech.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall)
+                }
                 Text("WHISPER MODEL", color = StudioFeatureColors.speech,
                     style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {

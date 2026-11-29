@@ -41,6 +41,8 @@ fun StudioVideoPlayer(
     uri: Uri,
     captions: List<Caption>,
     style: CaptionStyle,
+    appearance: CaptionAppearance = CaptionAppearance(),
+    showStyleSample: Boolean = false,
     seekToMs: Long?,
     maxPreviewHeight: Dp,
     onPositionChanged: (Long) -> Unit,
@@ -122,6 +124,13 @@ fun StudioVideoPlayer(
                     playbackError = null
                     durationMs = player.duration.coerceAtLeast(0L)
                 }
+                if (state == Player.STATE_ENDED) {
+                    // Prevent a black final frame and a stuck 00:51 / 00:51
+                    // state. Return to the beginning without auto-playing.
+                    player.pause()
+                    player.seekTo(0)
+                    currentMs = 0L
+                }
             }
             override fun onVideoSizeChanged(size: VideoSize) {
                 if (size.width > 0 && size.height > 0) {
@@ -153,6 +162,7 @@ fun StudioVideoPlayer(
     val caption = captions.lastOrNull {
         currentMs >= it.startMs && currentMs < it.endMs
     }
+    val previewText = caption?.text ?: if (showStyleSample) "مثال الترجمة • Caption sample" else null
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val height = minOf(maxPreviewHeight, maxWidth / aspect).coerceAtLeast(100.dp)
@@ -166,12 +176,19 @@ fun StudioVideoPlayer(
                     Box(modifier = Modifier.width(width).height(height)) {
                         if (!expanded) {
                             Media3Surface(player, Modifier.fillMaxSize())
-                            if (caption != null) {
+                            if (previewText != null) {
                                 ReaderCaption(
-                                    caption.text, style, width,
+                                    previewText, style, appearance, width,
                                     modifier = Modifier.align(Alignment.BottomCenter)
-                                        .padding(bottom = (height * 0.10f).coerceAtLeast(7.dp))
+                                        .padding(bottom = height * (1f - appearance.position(style)))
                                 )
+                                if (caption == null && showStyleSample) {
+                                    Text("SAMPLE · not exported", color = Color.White,
+                                        fontSize = 10.sp,
+                                        modifier = Modifier.align(Alignment.TopCenter)
+                                            .background(Color(0x98000000))
+                                            .padding(horizontal = 6.dp, vertical = 3.dp))
+                                }
                             }
                         }
                     }
@@ -265,11 +282,12 @@ fun StudioVideoPlayer(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(modifier = Modifier.width(width).height(maxFrameHeight)) {
                         Media3Surface(player, Modifier.fillMaxSize())
-                        if (caption != null) {
+                        if (previewText != null) {
                             ReaderCaption(
-                                caption.text, style, width,
+                                previewText, style, appearance, width,
                                 modifier = Modifier.align(Alignment.BottomCenter)
-                                    .padding(bottom = (maxFrameHeight * 0.10f).coerceAtLeast(6.dp))
+                                    .padding(bottom =
+                                        maxFrameHeight * (1f - appearance.position(style)))
                             )
                         }
                     }
@@ -407,22 +425,19 @@ private fun formatPlayerTime(ms: Long): String {
 }
 
 @Composable
-private fun ReaderCaption(text: String, style: CaptionStyle, frameWidth: Dp,
-    modifier: Modifier = Modifier
+private fun ReaderCaption(
+    text: String, style: CaptionStyle, appearance: CaptionAppearance,
+    frameWidth: Dp, modifier: Modifier = Modifier
 ) {
-    val factor = when {
-        text.length > 130 -> 0.68f
-        text.length > 80 -> 0.82f
-        else -> 1f
-    }
-    val size = (frameWidth.value * 0.054f *
-        (style.fontFraction / 0.046f) * factor).coerceIn(11f, 30f)
+    val size = (frameWidth.value * appearance.fontFraction(style, text))
+        .coerceIn(10f, 70f)
     Surface(
-        modifier = modifier.fillMaxWidth(0.92f),
-        color = Color(style.backgroundArgb),
+        modifier = modifier.fillMaxWidth(0.86f),
+        color = Color(appearance.backgroundColor(style)),
         shape = RoundedCornerShape(9.dp)
     ) {
-        Text(text, textAlign = TextAlign.Center, color = Color(style.textArgb),
+        Text(text, textAlign = TextAlign.Center,
+            color = Color(appearance.textColor(style)),
             fontWeight = FontWeight.Bold, fontSize = size.sp,
             lineHeight = (size * 1.23f).sp,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))

@@ -61,8 +61,24 @@ class ProjectStorage(private val context: Context) {
                     c.getLong("endMs"), c.getString("text")))
             }
         }
+        val savedAppearance = json.optJSONObject("captionAppearance")
+        val appearance = CaptionAppearance(
+            sizeScale = savedAppearance?.optDouble("sizeScale", 1.0)?.toFloat() ?: 1f,
+            positionFraction = savedAppearance?.let {
+                if (it.has("positionFraction") && !it.isNull("positionFraction"))
+                    it.optDouble("positionFraction", 0.83).toFloat() else null
+            },
+            textColorArgb = savedAppearance?.let {
+                if (it.has("textColorArgb") && !it.isNull("textColorArgb"))
+                    it.optInt("textColorArgb") else null
+            },
+            backgroundColorArgb = savedAppearance?.let {
+                if (it.has("backgroundColorArgb") && !it.isNull("backgroundColorArgb"))
+                    it.optInt("backgroundColorArgb") else null
+            }
+        ).sanitized()
         return SavedProject(json.optString("uri"), captions, originals,
-            CaptionStyle.safeFrom(json.optString("style", "CLASSIC")).name)
+            CaptionStyle.safeFrom(json.optString("style", "CLASSIC")).name, appearance)
     }
 
     private fun atomicWrite(destination: File, data: String) {
@@ -101,6 +117,14 @@ class ProjectStorage(private val context: Context) {
         }
         json.put("originalCaptions", originalArray)
         json.put("style", project.style)
+        val appearance = project.appearance.sanitized()
+        val appearanceJson = JSONObject().put("sizeScale", appearance.sizeScale.toDouble())
+        appearance.positionFraction?.let {
+            appearanceJson.put("positionFraction", it.toDouble())
+        }
+        appearance.textColorArgb?.let { appearanceJson.put("textColorArgb", it) }
+        appearance.backgroundColorArgb?.let { appearanceJson.put("backgroundColorArgb", it) }
+        json.put("captionAppearance", appearanceJson)
         atomicWrite(file, json.toString())
         if (project.uri.isNotBlank()) {
             check(archiveDir.isDirectory || archiveDir.mkdirs())
@@ -112,5 +136,6 @@ data class SavedProject(
     val uri: String,
     val captions: List<Caption>,
     val originalCaptions: List<Caption> = emptyList(),
-    val style: String = CaptionStyle.CLASSIC.name
+    val style: String = CaptionStyle.CLASSIC.name,
+    val appearance: CaptionAppearance = CaptionAppearance()
 )

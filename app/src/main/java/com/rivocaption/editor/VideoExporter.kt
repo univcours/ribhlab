@@ -44,6 +44,7 @@ object VideoExporter {
         sourceUri: Uri,
         captions: List<Caption>,
         style: CaptionStyle = CaptionStyle.CLASSIC,
+        appearance: CaptionAppearance = CaptionAppearance(),
         resolution: VideoResolution = VideoResolution.ORIGINAL,
         onComplete: (File) -> Unit,
         onFailure: (Throwable) -> Unit
@@ -58,7 +59,8 @@ object VideoExporter {
             resolution.shortSidePx?.let { side ->
                 add(Presentation.createForShortSide(side))
             }
-            add(OverlayEffect(listOf(TimedCaptionOverlay(captions, style))))
+            add(OverlayEffect(listOf(
+                TimedCaptionOverlay(captions, style, appearance.sanitized()))))
         }
         val edited = EditedMediaItem.Builder(MediaItem.fromUri(sourceUri))
             .setEffects(Effects(emptyList(), videoEffects))
@@ -98,11 +100,12 @@ object VideoExporter {
 /** Media3 canvas gets the presentation timestamp for each encoded frame. */
 @UnstableApi
 internal class TimedCaptionOverlay(
-    captions: List<Caption>, private val captionStyle: CaptionStyle
+    captions: List<Caption>, private val captionStyle: CaptionStyle,
+    private val appearance: CaptionAppearance = CaptionAppearance()
 ) : CanvasOverlay(true) {
     private val ordered = captions.sortedBy { it.startMs }
     private val background = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = captionStyle.backgroundArgb
+        color = appearance.backgroundColor(captionStyle)
         style = Paint.Style.FILL
     }
     private var cachedId: Long? = null
@@ -119,9 +122,10 @@ internal class TimedCaptionOverlay(
         val desiredWidth = (width * 0.86f).toInt().coerceAtLeast(1)
         if (cachedId != current.id || cachedWidth != desiredWidth) {
             val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = captionStyle.textArgb
+                color = appearance.textColor(captionStyle)
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                textSize = (width * captionStyle.fontFraction).coerceIn(22f, 96f)
+                textSize = (width * appearance.fontFraction(captionStyle, current.text))
+                    .coerceIn(14f, 144f)
                 setShadowLayer(2f, 1f, 2f, Color.BLACK)
             }
             cachedLayout = StaticLayout.Builder.obtain(
@@ -134,9 +138,10 @@ internal class TimedCaptionOverlay(
         }
         val layout = cachedLayout ?: return
         val left = (width - desiredWidth) / 2f
-        val top = (height * captionStyle.verticalFraction - layout.height).coerceAtLeast(0f)
+        val top = (height * appearance.position(captionStyle) - layout.height)
+            .coerceAtLeast(0f)
         val padding = (width * 0.02f).coerceAtLeast(10f)
-        if (Color.alpha(captionStyle.backgroundArgb) > 0) {
+        if (Color.alpha(appearance.backgroundColor(captionStyle)) > 0) {
             canvas.drawRoundRect(
                 RectF(left - padding, top - padding,
                     left + desiredWidth + padding, top + layout.height + padding),

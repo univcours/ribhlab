@@ -112,10 +112,10 @@ class WhisperRecognitionService : Service() {
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                pauseRequested = false
-                cancelRequested = false
                 beginForeground(job.phase.ifBlank { "Preparing audio" }, job.percent)
                 if (!occupied) {
+                    pauseRequested = false
+                    cancelRequested = false
                     occupied = true
                     scope.launch { runTask(job.id) }
                 } else {
@@ -200,7 +200,11 @@ class WhisperRecognitionService : Service() {
                     percent = if (size > 0) ((done * 100L) / size)
                         .toInt().coerceIn(0, if (state == "COMPLETED") 100 else 99)
                         else job.percent,
-                    completedMs = done, totalMs = size, remainingMs = remaining
+                    completedMs = done, totalMs = size,
+                    // Moving from "Saved part" to "Transcribing part" must not
+                    // discard the measured ETA from previously completed chunks.
+                    remainingMs = if (state == "RUNNING" && remaining == null)
+                        job.remainingMs else remaining
                 )
             }
         }
@@ -279,6 +283,13 @@ class WhisperRecognitionService : Service() {
             val all = ArrayList(checkpoint.captions)
             var position = checkpoint.completedParts
             val decodeStart = SystemClock.elapsedRealtime()
+            tasks.modify { current ->
+                // ETA from a previous process/session is not evidence about
+                // this resumed run; fresh samples will be measured on decode.
+                if (current.id == expectedId) current.copy(
+                    remainingMs = null, partStartedAtMs = 0L, partIndex = 0
+                ) else current
+            }
             update(expectedId, "RUNNING",
                 "Resuming from saved audio part ${position + 1}/${windows.size}",
                 completed = if (position < windows.size) windows[position].coreStartMs
@@ -315,6 +326,11 @@ class WhisperRecognitionService : Service() {
                                 checkpoints.save(expectedId,
                                     WhisperCheckpointStore.Snapshot(position + 1, all.toList()))
                                 position++
+                                tasks.modify { current ->
+                                    if (current.id == expectedId && current.active())
+                                        current.copy(partStartedAtMs = 0L, partIndex = 0)
+                                    else current
+                                }
                                 update(expectedId, "RUNNING", "Skipped fully silent part $position",
                                     completed = window.coreEndMs, total = totalMs)
                                 continue

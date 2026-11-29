@@ -50,7 +50,7 @@ internal object StudioHelpContent {
         )),
         StudioHelpCategory("language", "Spoken language", "لغة الكلام", listOf(
             StudioHelpEntry("Auto", "كشف اللغة تلقائياً",
-                "With Whisper, auto lets the model detect the spoken language. Vosk does not support automatic language detection here.",
+                "With Whisper, Auto detects the spoken language; choose Moroccan Darija to lock Arabic. English (fast) is a language name from the lightweight Vosk catalog, NOT a speed optimization for Whisper.",
                 "فـWhisper كيتعرف على اللغة تلقائياً. Vosk فهاد التطبيق ما فيهش الكشف التلقائي."),
             StudioHelpEntry("الدارجة / Arabic", "الدارجة والعربية",
                 "Choose Moroccan Darija for Moroccan speech, or the appropriate Arabic profile. The Vosk Arabic model is general-purpose; dialect accuracy is not guaranteed.",
@@ -133,6 +133,12 @@ internal object StudioHelpContent {
                 "رجّع النصوص الأصلية اللي كانت قبل الترجمة.")
         )),
         StudioHelpCategory("styles", "Caption styles", "مظهر الترجمة", listOf(
+            StudioHelpEntry("Customize size, position and colors", "تخصيص الحجم والمكان والألوان",
+                "Styles lets you move captions vertically and resize the font. Text and background color choices apply both to preview and exported MP4; settings save per project.",
+                "قسم Styles كيخليك ترفع أو تهبط الترجمة، تكبر أو تصغر الخط وتختار ألوان النص والخلفية. نفس الشكل كيتحفظ مع المشروع وكيخرج فالفيديو."),
+            StudioHelpEntry("Sample when subtitles are missing", "معاينة تجريبية بلا نص",
+                "Styles displays a sample when the playhead is outside any subtitle, including an empty project. The sample is never rendered into MP4.",
+                "حتى إلا ما كانش نص فالوقت الحالي، Styles كيوري نموذج تجريبي فالمعاينة، لكن هاد النص ما كيتصدّرش فـMP4."),
             StudioHelpEntry("Classic", "كلاسيكي",
                 "White text on a dark background for strong readability.",
                 "نص أبيض بخلفية داكنة لقراءة واضحة."),
@@ -144,7 +150,10 @@ internal object StudioHelpContent {
                 "نص أبيض بسيط بلا خلفية صلبة."),
             StudioHelpEntry("Neon", "Neon",
                 "Bright green text with a contrasting dark background.",
-                "نص أخضر لامع فوق خلفية داكنة.")
+                "نص أخضر لامع فوق خلفية داكنة."),
+            StudioHelpEntry("Cinema / Bold / Podcast", "Cinema / Bold / Podcast",
+                "Additional real presets with distinct typography sizes and color/background combinations. For word-by-word karaoke highlighting, word timestamps would be required.",
+                "ستايلات إضافية بألوان وأحجام مختلفة. تأثير Karaoke الحقيقي على مستوى كل كلمة يحتاج توقيت الكلمات، وماشي متاح فهاد النسخة.")
         )),
         StudioHelpCategory("export", "Video export", "إخراج الفيديو", listOf(
             StudioHelpEntry("Original", "الدقة الأصلية",
@@ -167,6 +176,9 @@ internal object StudioHelpContent {
             StudioHelpEntry("Privacy & ad options", "الخصوصية وخيارات الإعلانات",
                 "Open Google's privacy/consent controls when required. A banner can appear at the bottom, and interstitial ads may appear after completed exports.",
                 "فتح إعدادات الموافقة والخصوصية ديال Google عند الحاجة. البانر يمكن يبان لتحت، والإعلان البيني ممكن يبان بعد التصدير."),
+            StudioHelpEntry("Google Play mandatory updates", "تحديث Google Play الإجباري",
+                "When Google Play confirms a newer app version and internet is available, RivoCaption requests an immediate Play Store update. If canceled, choose Update or Exit. Offline use is not blocked; manual APK installs may not support Play In-App Updates.",
+                "ملي Google Play يتأكد من وجود إصدار أحدث والإنترنت خدام، التطبيق كيطلب التحديث من المتجر مباشرة. إلا لغيت التحديث كيبقى Update أو Exit. بلا إنترنت التطبيق ما كيتحبسش؛ النسخ المثبّتة يدوياً ممكن ما تدعمش التحديث من Play."),
             StudioHelpEntry("About RivoCaption", "حول التطبيق",
                 "See the installed app version, developer and basic app information.",
                 "شوف إصدار التطبيق، المطور والمعلومات الأساسية."),
