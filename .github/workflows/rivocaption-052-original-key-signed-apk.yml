@@ -94,6 +94,18 @@ jobs:
           source=p.read_text()
           assert "versionCode = 21" in source and "0.4.7" in source
           source=source.replace("versionCode = 21","versionCode = 26").replace("0.4.7","0.4.12")
+          # The old 0.4.7 test matches Text("Pause") literally.
+          # In 0.4.12 controls remain real Compose buttons but are locale-wrapped:
+          # Text(ui("Pause")), Text(ui("Resume")), Text(ui("Cancel")).
+          # Keep all three button assertions, adapting only their syntax.
+          old_controls = """    "fixed visible controls": 'StudioTabBar(studioTab)' in ui and
+                  'Text("Pause"' in ui and 'Text("Resume"' in ui and
+                  'Text("Cancel"' in ui,"""
+          new_controls = """    "fixed visible controls": 'StudioTabBar(studioTab)' in ui and
+                  'Text(ui("Pause")' in ui and 'Text(ui("Resume")' in ui and
+                  'Text(ui("Cancel")' in ui,"""
+          assert old_controls in source, "Legacy UI contract format changed"
+          source=source.replace(old_controls,new_controls)
           p.write_text(source)
           PY
           python3 tools/qa/check_transcription_lifecycle047.py
