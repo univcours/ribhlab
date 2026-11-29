@@ -30,16 +30,15 @@ fun StudioCaptionStyleControls(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("CAPTION STYLES", style = MaterialTheme.typography.labelMedium,
+            Text(ui("CAPTION STYLES"), style = MaterialTheme.typography.labelMedium,
                 color = StudioFeatureColors.styles,
                 modifier = Modifier.weight(1f))
             TextButton(onClick = { onAppearance(CaptionAppearance()) },
                 contentPadding = PaddingValues(horizontal = 8.dp)) {
-                Text("Reset", fontSize = 12.sp)
+                Text(ui("Reset"), fontSize = 12.sp)
             }
         }
-        Text("Choose a preset, then customize text size, vertical position and colors. " +
-            "The same settings are used for preview and exported MP4.",
+        Text(ui("Choose a style and customize the font, position, and colors. Changes also apply to exported MP4."),
             style = MaterialTheme.typography.bodySmall)
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -67,7 +66,7 @@ fun StudioCaptionStyleControls(
                                 .background(Color(0xFF101016), RoundedCornerShape(7.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("نص تجريبي",
+                            Text(ui("Sample subtitle"),
                                 color = Color(candidate.textArgb),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.sp,
@@ -77,7 +76,7 @@ fun StudioCaptionStyleControls(
                                         RoundedCornerShape(4.dp))
                                     .padding(horizontal = 5.dp, vertical = 3.dp))
                         }
-                        Text(candidate.title,
+                        Text(ui(candidate.title),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1)
@@ -87,9 +86,9 @@ fun StudioCaptionStyleControls(
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Font size", style = MaterialTheme.typography.bodyMedium,
+            Text(ui("Font size"), style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f))
-            Text("${(appearance.sanitized().sizeScale * 100).roundToInt()}%",
+            Text(ui("${(appearance.sanitized().sizeScale * 100).roundToInt()}%"),
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelLarge)
         }
@@ -100,9 +99,9 @@ fun StudioCaptionStyleControls(
             modifier = Modifier.fillMaxWidth()
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Caption position", style = MaterialTheme.typography.bodyMedium,
+            Text(ui("Caption position"), style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f))
-            Text("${(appearance.position(preset) * 100).roundToInt()}% from top",
+            Text(ui("${(appearance.position(preset) * 100).roundToInt()}% from top"),
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelMedium)
         }
@@ -112,11 +111,10 @@ fun StudioCaptionStyleControls(
             valueRange = 0.25f..0.93f,
             modifier = Modifier.fillMaxWidth()
         )
-        Text("Move captions up or down without changing their timing. " +
-            "Tap Reset to restore the preset's original position and size.",
+        Text(ui("Move subtitles vertically without changing timing. Reset restores the preset."),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelSmall)
-        Text("Text color", style = MaterialTheme.typography.bodyMedium,
+        Text(ui("Text color"), style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
@@ -131,11 +129,11 @@ fun StudioCaptionStyleControls(
                 FilterChip(
                     selected = appearance.textColorArgb == color,
                     onClick = { onAppearance(appearance.copy(textColorArgb = color)) },
-                    label = { Text(name, fontSize = 11.sp) }
+                    label = { Text(ui(name), fontSize = 11.sp) }
                 )
             }
         }
-        Text("Subtitle background", style = MaterialTheme.typography.bodyMedium,
+        Text(ui("Subtitle background"), style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
@@ -149,13 +147,11 @@ fun StudioCaptionStyleControls(
                 FilterChip(
                     selected = appearance.backgroundColorArgb == color,
                     onClick = { onAppearance(appearance.copy(backgroundColorArgb = color)) },
-                    label = { Text(name, fontSize = 11.sp) }
+                    label = { Text(ui(name), fontSize = 11.sp) }
                 )
             }
         }
-        Text("These settings are saved with the video project. " +
-            "When no subtitle exists at the current playhead, Styles shows a sample " +
-            "in the preview; the sample is never included in the export.",
+        Text(ui("Your style is saved with this project. Preview samples are never exported."),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

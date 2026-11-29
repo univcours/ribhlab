@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rivo_about_section">앱</string>
+    <string name="rivo_about_title">앱 정보</string>
+    <string name="rivo_share_title">앱 공유</string>
+    <string name="rivo_about_version">버전 %1$s</string>
+    <string name="rivo_about_description">동영상 자막을 만들고 편집하고 내보냅니다. 기기 내 음성 인식 또는 설정한 클라우드 서비스를 사용하세요.</string>
+    <string name="rivo_about_developer">개발: RibhLab</string>
+    <string name="rivo_about_close">닫기</string>
+    <string name="rivo_share_message">RivoCaption으로 동영상 자막 만들기: %1$s</string>
+    <string name="rivo_share_unavailable">공유할 수 있는 앱이 없습니다.</string>
+</resources>

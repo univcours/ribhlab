@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rivo_about_section">APLICAÇÃO</string>
+    <string name="rivo_about_title">Sobre a aplicação</string>
+    <string name="rivo_share_title">Partilhar aplicação</string>
+    <string name="rivo_about_version">Versão %1$s</string>
+    <string name="rivo_about_description">Crie, edite e exporte legendas de vídeo. Use o reconhecimento de voz no dispositivo ou o serviço na nuvem configurado.</string>
+    <string name="rivo_about_developer">Desenvolvido por RibhLab</string>
+    <string name="rivo_about_close">Fechar</string>
+    <string name="rivo_share_message">Crie legendas de vídeo com o RivoCaption: %1$s</string>
+    <string name="rivo_share_unavailable">Não existe uma aplicação disponível para partilhar.</string>
+</resources>

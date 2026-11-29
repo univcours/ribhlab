@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rivo_about_section">ऐप्लिकेशन</string>
+    <string name="rivo_about_title">ऐप के बारे में</string>
+    <string name="rivo_share_title">ऐप साझा करें</string>
+    <string name="rivo_about_version">संस्करण %1$s</string>
+    <string name="rivo_about_description">वीडियो उपशीर्षक बनाएँ, संपादित करें और निर्यात करें। डिवाइस पर वाक् पहचान या कॉन्फ़िगर की गई क्लाउड सेवा का उपयोग करें।</string>
+    <string name="rivo_about_developer">RibhLab द्वारा विकसित</string>
+    <string name="rivo_about_close">बंद करें</string>
+    <string name="rivo_share_message">RivoCaption से वीडियो उपशीर्षक बनाएँ: %1$s</string>
+    <string name="rivo_share_unavailable">साझा करने के लिए कोई ऐप उपलब्ध नहीं है।</string>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rivo_about_section">ПРИЛОЖЕНИЕ</string>
+    <string name="rivo_about_title">О приложении</string>
+    <string name="rivo_share_title">Поделиться приложением</string>
+    <string name="rivo_about_version">Версия %1$s</string>
+    <string name="rivo_about_description">Создавайте, редактируйте и экспортируйте субтитры к видео. Используйте распознавание речи на устройстве или настроенный облачный сервис.</string>
+    <string name="rivo_about_developer">Разработано RibhLab</string>
+    <string name="rivo_about_close">Закрыть</string>
+    <string name="rivo_share_message">Создавайте субтитры с помощью RivoCaption: %1$s</string>
+    <string name="rivo_share_unavailable">Нет доступного приложения для отправки.</string>
+</resources>

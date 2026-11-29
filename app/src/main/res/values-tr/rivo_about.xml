@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rivo_about_section">UYGULAMA</string>
+    <string name="rivo_about_title">Uygulama hakkında</string>
+    <string name="rivo_share_title">Uygulamayı paylaş</string>
+    <string name="rivo_about_version">Sürüm %1$s</string>
+    <string name="rivo_about_description">Video altyazıları oluşturun, düzenleyin ve dışa aktarın. Cihazdaki konuşma tanımayı veya yapılandırdığınız bulut hizmetini kullanın.</string>
+    <string name="rivo_about_developer">RibhLab tarafından geliştirildi</string>
+    <string name="rivo_about_close">Kapat</string>
+    <string name="rivo_share_message">RivoCaption ile video altyazıları oluşturun: %1$s</string>
+    <string name="rivo_share_unavailable">Paylaşım için uygun uygulama bulunamadı.</string>
+</resources>

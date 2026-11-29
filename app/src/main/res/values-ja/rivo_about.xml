@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rivo_about_section">アプリ</string>
+    <string name="rivo_about_title">アプリについて</string>
+    <string name="rivo_share_title">アプリを共有</string>
+    <string name="rivo_about_version">バージョン %1$s</string>
+    <string name="rivo_about_description">動画の字幕を作成、編集、書き出します。端末内の音声認識または設定済みのクラウドサービスを使用できます。</string>
+    <string name="rivo_about_developer">開発元：RibhLab</string>
+    <string name="rivo_about_close">閉じる</string>
+    <string name="rivo_share_message">RivoCaption で動画字幕を作成：%1$s</string>
+    <string name="rivo_share_unavailable">共有に使用できるアプリがありません。</string>
+</resources>

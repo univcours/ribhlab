@@ -2,6 +2,9 @@ package com.rivocaption.editor
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
+import android.content.res.Configuration
+import java.util.Locale
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -41,6 +44,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,6 +99,17 @@ class MainActivity : ComponentActivity() {
         getSharedPreferences("rivocaption_interstitial_frequency", MODE_PRIVATE)
     }
 
+    override fun attachBaseContext(newBase: Context) {
+        // This also scopes native string resources, including About and
+        // notification permission UI, to the chosen app language.
+        val language = RivoUiLanguageStore.read(newBase)
+        val locale = Locale.forLanguageTag(language.code)
+        val configuration = Configuration(newBase.resources.configuration)
+        configuration.setLocale(locale)
+        configuration.setLayoutDirection(locale)
+        super.attachBaseContext(newBase.createConfigurationContext(configuration))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Keep the frequency cap across Activity recreation and application restarts.
@@ -111,7 +127,21 @@ class MainActivity : ComponentActivity() {
         ) { result -> playUpdateGate.onUpdateResult(result.resultCode) }
         playUpdateGate = RivoPlayUpdateGate(this, updateLauncher)
         setContent {
+            val uiLanguage = remember { RivoUiLanguageStore.read(this) }
+            // Render all in-app screens under one selected UI locale.
+            CompositionLocalProvider(
+                LocalRivoUiLanguage provides uiLanguage,
+                LocalLayoutDirection provides if (uiLanguage == RivoUiLanguage.AR)
+                    LayoutDirection.Rtl else LayoutDirection.Ltr
+            ) {
             RivoCaptionApp(
+                uiLanguage = uiLanguage,
+                onUiLanguage = { selected ->
+                    if (selected != uiLanguage) {
+                        RivoUiLanguageStore.write(this, selected)
+                        recreate() // All native resources and Compose UI change together.
+                    }
+                },
                 showAds = adsReady,
                 privacyOptionRequired = privacyOptionRequired,
                 onPrivacyOptions = {
@@ -140,16 +170,13 @@ class MainActivity : ComponentActivity() {
                 MaterialTheme {
                     AlertDialog(
                         onDismissRequest = {},
-                        title = { Text("RivoCaption update required") },
+                        title = { Text(ui("RivoCaption update required")) },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(playUpdateGate.status)
-                                Text("An updated version is available through Google Play. " +
-                                    "Install it to keep using the online app. " +
-                                    "Without an internet connection, you can still " +
-                                    "access your offline projects.")
+                                Text(ui(playUpdateGate.status))
+                                Text(ui("A newer version is available on Google Play. Update it to continue. You can use the app offline."))
                                 if (playUpdateGate.updateVersion > 0) {
-                                    Text("Google Play version: " +
+                                    Text(ui("Google Play version: ") +
                                         playUpdateGate.updateVersion,
                                         style = MaterialTheme.typography.labelSmall)
                                 }
@@ -162,7 +189,7 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         dismissButton = {
-                            TextButton(onClick = { finish() }) { Text("Exit") }
+                            TextButton(onClick = { finish() }) { Text(ui("Exit")) }
                         },
                         properties = DialogProperties(
                             dismissOnBackPress = false,
@@ -170,6 +197,7 @@ class MainActivity : ComponentActivity() {
                         )
                     )
                 }
+            }
             }
         }
         if (BuildConfig.ADMOB_ENABLED) requestAdConsent()
@@ -326,6 +354,8 @@ private val gold = Color(0xFFF7E071)
 @UnstableApi
 @Composable
 private fun RivoCaptionApp(
+    uiLanguage: RivoUiLanguage,
+    onUiLanguage: (RivoUiLanguage) -> Unit,
     showAds: Boolean,
     privacyOptionRequired: Boolean,
     onPrivacyOptions: () -> Unit,
@@ -352,6 +382,7 @@ private fun RivoCaptionApp(
     var studioTab by remember { mutableStateOf(StudioPanel.AI) }
     var settingsOpen by remember { mutableStateOf(false) }
     var helpOpen by remember { mutableStateOf(false) }
+    var languageMenuOpen by remember { mutableStateOf(false) }
     var previewExpanded by remember { mutableStateOf(false) }
     var translationExpanded by remember { mutableStateOf(false) }
     var seekTargetMs by remember { mutableStateOf<Long?>(null) }
@@ -1100,7 +1131,8 @@ private fun RivoCaptionApp(
 
     LaunchedEffect(status) {
         val message = status ?: return@LaunchedEffect
-        snackbars.showSnackbar(message)
+        snackbars.showSnackbar(RivoUiTranslations.translate(
+            RivoUiLanguageStore.read(context), message))
     }
 
     val scheme = darkColorScheme(
@@ -1139,14 +1171,14 @@ private fun RivoCaptionApp(
                     ) {
                         // Keep all primary actions reachable on narrow portrait phones.
                         val phoneWidth = LocalConfiguration.current.screenWidthDp
-                        Text("RivoCaption", color = gold,
+                        Text(ui("RivoCaption"), color = gold,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = if (phoneWidth < 350) 14.sp else 16.sp,
                             modifier = Modifier.weight(1f),
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (phoneWidth >= 425) {
                             Spacer(Modifier.width(7.dp))
-                            Text("STUDIO", style = MaterialTheme.typography.labelSmall,
+                            Text(ui("STUDIO"), style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.width(7.dp))
                         }
@@ -1192,6 +1224,41 @@ private fun RivoCaptionApp(
                                             }
                                         )
                                     }
+                                }
+                            }
+                        }
+                        Box {
+                            TextButton(
+                                onClick = { languageMenuOpen = true },
+                                modifier = Modifier.width(40.dp).height(34.dp),
+                                contentPadding = PaddingValues(0.dp)
+                            ) {
+                                Text(uiLanguage.shortName,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = gold,
+                                    maxLines = 1)
+                            }
+                            DropdownMenu(
+                                expanded = languageMenuOpen,
+                                onDismissRequest = { languageMenuOpen = false }
+                            ) {
+                                RivoUiLanguage.entries.forEach { language ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(if (uiLanguage == RivoUiLanguage.EN)
+                                                    language.englishName else language.nativeName,
+                                                style = MaterialTheme.typography.bodyMedium)
+                                        },
+                                        leadingIcon = {
+                                            Text(language.shortName,
+                                                style = MaterialTheme.typography.labelSmall)
+                                        },
+                                        onClick = {
+                                            languageMenuOpen = false
+                                            onUiLanguage(language)
+                                        }
+                                    )
                                 }
                             }
                         }
@@ -1263,10 +1330,10 @@ private fun RivoCaptionApp(
                         modifier = Modifier.size(132.dp)
                     )
                     Spacer(Modifier.height(28.dp))
-                    Text("Your creative studio", style = MaterialTheme.typography.headlineMedium,
+                    Text(ui("Your creative studio"), style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(12.dp))
-                    Text("Import a video, transcribe speech, style captions and export a polished MP4.",
+                    Text(ui("Import a video, transcribe speech, style captions and export a polished MP4."),
                         color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(28.dp))
                     Button(
@@ -1275,10 +1342,10 @@ private fun RivoCaptionApp(
                     ) {
                         Icon(painterResource(R.drawable.ic_ms_folder_open), contentDescription = null)
                         Spacer(Modifier.width(10.dp))
-                        Text("Choose video")
+                        Text(ui("Choose video"))
                     }
                     Spacer(Modifier.height(22.dp))
-                    Text("AI models download on demand and continue in the background.",
+                    Text(ui("AI models download on demand and continue in the background."),
                         textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -1305,7 +1372,7 @@ private fun RivoCaptionApp(
                         modifier = Modifier.fillMaxWidth().height(21.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("PREVIEW", color = gold,
+                        Text(ui("PREVIEW"), color = gold,
                             style = MaterialTheme.typography.labelSmall)
                         Spacer(Modifier.weight(1f))
                         Text(if (previewExpanded) "Compact view" else "Enlarge",
@@ -1440,13 +1507,13 @@ private fun RivoCaptionApp(
                                             onClick = { pauseWhisper() },
                                             modifier = Modifier.weight(1f).height(36.dp),
                                             contentPadding = PaddingValues(horizontal = 5.dp)
-                                        ) { Text("Pause", fontSize = 12.sp) }
+                                        ) { Text(ui("Pause"), fontSize = 12.sp) }
                                     } else {
                                         Button(
                                             onClick = { resumeWhisper() },
                                             modifier = Modifier.weight(1f).height(36.dp),
                                             contentPadding = PaddingValues(horizontal = 5.dp)
-                                        ) { Text("Resume", fontSize = 12.sp) }
+                                        ) { Text(ui("Resume"), fontSize = 12.sp) }
                                     }
                                     OutlinedButton(
                                         onClick = {
@@ -1455,7 +1522,7 @@ private fun RivoCaptionApp(
                                         },
                                         modifier = Modifier.weight(1f).height(36.dp),
                                         contentPadding = PaddingValues(horizontal = 5.dp)
-                                    ) { Text("Cancel", fontSize = 12.sp) }
+                                    ) { Text(ui("Cancel"), fontSize = 12.sp) }
                                 }
                             }
                         }
@@ -1473,7 +1540,7 @@ private fun RivoCaptionApp(
                                 verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("MP4 EXPORT",
+                                    Text(ui("MP4 EXPORT"),
                                         color = StudioFeatureColors.export,
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold)
@@ -1527,7 +1594,7 @@ private fun RivoCaptionApp(
                                         },
                                         modifier = Modifier.height(38.dp),
                                         contentPadding = PaddingValues(horizontal = 9.dp)
-                                    ) { Text("Cancel", fontSize = 12.sp) }
+                                    ) { Text(ui("Cancel"), fontSize = 12.sp) }
                                 }
                             }
                         }
@@ -1555,7 +1622,7 @@ private fun RivoCaptionApp(
                                 },
                                 contentPadding = PaddingValues(horizontal = 3.dp),
                                 modifier = Modifier.height(28.dp)
-                            ) { Text("Pause", style = MaterialTheme.typography.labelSmall) }
+                            ) { Text(ui("Pause"), style = MaterialTheme.typography.labelSmall) }
                         }
                     }
                     LazyColumn(
@@ -1595,7 +1662,7 @@ private fun RivoCaptionApp(
                             ) {
                                 Icon(painterResource(R.drawable.ic_ms_subtitles), contentDescription = null)
                                 Spacer(Modifier.width(5.dp))
-                                Text("Import SRT", fontSize = 12.sp, maxLines = 1)
+                                Text(ui("Import SRT"), fontSize = 12.sp, maxLines = 1)
                             }
                             Button(
                                 onClick = { exportSrt.launch("RivoCaption.srt") },
@@ -1605,7 +1672,7 @@ private fun RivoCaptionApp(
                             ) {
                                 Icon(painterResource(R.drawable.ic_ms_download), contentDescription = null)
                                 Spacer(Modifier.width(5.dp))
-                                Text("Export SRT", fontSize = 12.sp, maxLines = 1)
+                                Text(ui("Export SRT"), fontSize = 12.sp, maxLines = 1)
                             }
                         }
                     }
@@ -1622,13 +1689,13 @@ private fun RivoCaptionApp(
                                 enabled = captions.isNotEmpty(),
                                 modifier = Modifier.weight(1f).height(38.dp),
                                  contentPadding = PaddingValues(horizontal = 5.dp)
-                            ) { Text("Export WebVTT", fontSize = 12.sp, maxLines = 1) }
+                            ) { Text(ui("Export WebVTT"), fontSize = 12.sp, maxLines = 1) }
                             OutlinedButton(
                                 onClick = { exportTxt.launch("RivoCaption.txt") },
                                 enabled = captions.isNotEmpty(),
                                 modifier = Modifier.weight(1f).height(38.dp),
                                  contentPadding = PaddingValues(horizontal = 5.dp)
-                            ) { Text("Export TXT", fontSize = 12.sp, maxLines = 1) }
+                            ) { Text(ui("Export TXT"), fontSize = 12.sp, maxLines = 1) }
                         }
                     }
                     }
@@ -1640,7 +1707,7 @@ private fun RivoCaptionApp(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("AI MODEL & LANGUAGE",
+                                    Text(ui("AI MODEL & LANGUAGE"),
                                         color = StudioFeatureColors.speech,
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold)
@@ -1654,7 +1721,7 @@ private fun RivoCaptionApp(
                                             contentDescription = null,
                                             modifier = Modifier.size(14.dp))
                                         Spacer(Modifier.width(3.dp))
-                                        Text("Settings", fontSize = 11.sp)
+                                        Text(ui("Settings"), fontSize = 11.sp)
                                     }
                                 }
                                 Text(
@@ -1735,7 +1802,7 @@ private fun RivoCaptionApp(
                                             }, modifier = Modifier.fillMaxWidth().height(4.dp)
                                         )
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text("Model download · " + whisperDownloadPercent + "%",
+                                            Text(ui("Model download · ") + whisperDownloadPercent + "%",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 modifier = Modifier.weight(1f))
                                             TextButton(onClick = {
@@ -1743,7 +1810,7 @@ private fun RivoCaptionApp(
                                                     context.applicationContext, whisperQuality)
                                             }, modifier = Modifier.height(28.dp),
                                                 contentPadding = PaddingValues(horizontal = 6.dp)
-                                            ) { Text("Cancel", fontSize = 11.sp) }
+                                            ) { Text(ui("Cancel"), fontSize = 11.sp) }
                                         }
                                     }
                                     if (whisperWork?.state == WorkInfo.State.FAILED) {
@@ -1785,7 +1852,7 @@ private fun RivoCaptionApp(
                                         LinearProgressIndicator(
                                             progress = { backupPercent/100f },
                                             modifier = Modifier.fillMaxWidth())
-                                        Text("Vosk backup " + backupPercent + "%",
+                                        Text(ui("Vosk backup ") + backupPercent + "%",
                                             style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
@@ -1823,7 +1890,7 @@ private fun RivoCaptionApp(
                                                 onClick = { pauseWhisper() },
                                                 modifier = Modifier.height(34.dp),
                                                 contentPadding = PaddingValues(horizontal = 7.dp)
-                                            ) { Text("Pause", fontSize = 11.sp) }
+                                            ) { Text(ui("Pause"), fontSize = 11.sp) }
                                         }
                                         OutlinedButton(
                                             onClick = {
@@ -1834,7 +1901,7 @@ private fun RivoCaptionApp(
                                             },
                                             modifier = Modifier.height(34.dp),
                                             contentPadding = PaddingValues(horizontal = 7.dp)
-                                        ) { Text("Cancel", fontSize = 11.sp) }
+                                        ) { Text(ui("Cancel"), fontSize = 11.sp) }
                                     }
                                 }
                             }
@@ -1856,7 +1923,7 @@ private fun RivoCaptionApp(
                                     contentDescription = null,
                                     modifier = Modifier.size(17.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Translate captions",
+                                Text(ui("Translate captions"),
                                     style = MaterialTheme.typography.labelLarge)
                                 Spacer(Modifier.weight(1f))
                                 Text(if (translationExpanded) "Hide ▲" else "Show ▼",
@@ -1872,12 +1939,12 @@ private fun RivoCaptionApp(
                                 modifier = Modifier.padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text("ON-DEVICE TRANSLATION", color = gold,
+                                Text(ui("ON-DEVICE TRANSLATION"), color = gold,
                                     style = MaterialTheme.typography.labelMedium)
-                                Text("Translate existing captions",
+                                Text(ui("Translate existing captions"),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold)
-                                Text("Subtitle text only; models download once.",
+                                Text(ui("Subtitle text only; models download once."),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1886,7 +1953,7 @@ private fun RivoCaptionApp(
                                             enabled = !translationBusy,
                                             onClick = { sourceDropdown = true },
                                             modifier = Modifier.fillMaxWidth()
-                                        ) { Text("From: " + sourceLanguage.name, maxLines = 1) }
+                                        ) { Text(ui("From: ") + sourceLanguage.name, maxLines = 1) }
                                         DropdownMenu(
                                             expanded = sourceDropdown,
                                             onDismissRequest = { sourceDropdown = false }
@@ -1907,7 +1974,7 @@ private fun RivoCaptionApp(
                                             enabled = !translationBusy,
                                             onClick = { targetDropdown = true },
                                             modifier = Modifier.fillMaxWidth()
-                                        ) { Text("To: " + targetLanguage.name, maxLines = 1) }
+                                        ) { Text(ui("To: ") + targetLanguage.name, maxLines = 1) }
                                         DropdownMenu(
                                             expanded = targetDropdown,
                                             onDismissRequest = { targetDropdown = false }
@@ -1934,7 +2001,7 @@ private fun RivoCaptionApp(
                                     Icon(painterResource(R.drawable.ic_ms_translate),
                                         contentDescription = null)
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Translate captions")
+                                    Text(ui("Translate captions"))
                                 }
                                 if (originalCaptions.isNotEmpty()) {
                                     TextButton(
@@ -1946,14 +2013,14 @@ private fun RivoCaptionApp(
                                             originalCaptions.clear()
                                             status = "Original subtitles restored"
                                         }
-                                    ) { Text("Restore original subtitles") }
+                                    ) { Text(ui("Restore original subtitles")) }
                                 }
                                 if (translationBusy) {
                                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                                     Text(translationPhase + " · " + translationProgress + "%",
                                         style = MaterialTheme.typography.bodySmall)
                                     TextButton(onClick = { translationJob?.cancel() }) {
-                                        Text("Cancel translation")
+                                        Text(ui("Cancel translation"))
                                     }
                                 }
                             }
@@ -1967,14 +2034,14 @@ private fun RivoCaptionApp(
                             modifier = Modifier.fillMaxWidth().height(33.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Output · " + outputResolution.label,
+                            Text(ui("Output · ") + outputResolution.label,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = StudioFeatureColors.export)
                             Spacer(Modifier.weight(1f))
                             TextButton(onClick = { settingsOpen = true },
                                 modifier = Modifier.height(30.dp),
                                 contentPadding = PaddingValues(horizontal = 6.dp)
-                            ) { Text("Change in Settings", fontSize = 11.sp) }
+                            ) { Text(ui("Change in Settings"), fontSize = 11.sp) }
                         }
                     }
                     item {
@@ -1985,10 +2052,10 @@ private fun RivoCaptionApp(
                         ) {
                             Icon(painterResource(R.drawable.ic_ms_movie), contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Export captioned MP4")
+                            Text(ui("Export captioned MP4"))
                         }
                         if (renderActive) {
-                            Text("Export progress and Cancel are shown above.",
+                            Text(ui("Export progress and Cancel are shown above."),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -2000,7 +2067,7 @@ private fun RivoCaptionApp(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Captions", color = StudioFeatureColors.captions,
+                            Text(ui("Captions"), color = StudioFeatureColors.captions,
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold)
                             Spacer(Modifier.weight(1f))
@@ -2014,7 +2081,7 @@ private fun RivoCaptionApp(
                                 colors = CardDefaults.cardColors(containerColor = scheme.surfaceVariant),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Use Add caption or import an SRT file to get started.",
+                                Text(ui("Use Add caption or import an SRT file to get started."),
                                     modifier = Modifier.padding(12.dp))
                             }
                         }
@@ -2082,15 +2149,15 @@ private fun RivoCaptionApp(
         if (exitDuringWhisper) {
             AlertDialog(
                 onDismissRequest = { exitDuringWhisper = false },
-                title = { Text("Transcription still running") },
-                text = { Text("The completed audio parts are saved. Choose whether " +
+                title = { Text(ui("Transcription still running")) },
+                text = { Text(ui("The completed audio parts are saved. Choose whether ") +
                     "RivoCaption should continue in the background, pause after the " +
                     "current audio part, or cancel the transcription.") },
                 confirmButton = {
                     TextButton(onClick = {
                         exitDuringWhisper = false
                         leaveToBackground()
-                    }) { Text("Continue in background") }
+                    }) { Text(ui("Continue in background")) }
                 },
                 dismissButton = {
                     Column {
@@ -2098,12 +2165,12 @@ private fun RivoCaptionApp(
                             exitDuringWhisper = false
                             pauseWhisper()
                             leaveToBackground()
-                        }) { Text("Pause and exit") }
+                        }) { Text(ui("Pause and exit")) }
                         TextButton(onClick = {
                             exitDuringWhisper = false
                             cancelThenLeave = true
                             cancelWhisperPrompt = true
-                        }) { Text("Cancel transcription") }
+                        }) { Text(ui("Cancel transcription")) }
                     }
                 }
             )
@@ -2111,40 +2178,40 @@ private fun RivoCaptionApp(
         if (cancelWhisperPrompt) {
             AlertDialog(
                 onDismissRequest = { cancelWhisperPrompt = false },
-                title = { Text("Cancel transcription?") },
-                text = { Text("This removes the saved Whisper checkpoint for this " +
+                title = { Text(ui("Cancel transcription?")) },
+                text = { Text(ui("This removes the saved Whisper checkpoint for this ") +
                     "task. Your previously saved projects and subtitles stay safe.") },
                 confirmButton = {
                     TextButton(onClick = {
                         cancelWhisperPrompt = false
                         cancelWhisper()
                         if (cancelThenLeave) leaveToBackground()
-                    }) { Text("Confirm cancellation") }
+                    }) { Text(ui("Confirm cancellation")) }
                 },
                 dismissButton = {
                     TextButton(onClick = {
                         cancelWhisperPrompt = false
                         cancelThenLeave = false
-                    }) { Text("Keep transcription") }
+                    }) { Text(ui("Keep transcription")) }
                 }
             )
         }
         if (translationConsentDialog) {
             AlertDialog(
                 onDismissRequest = { translationConsentDialog = false },
-                title = { Text("Translate subtitles on this device?") },
-                text = { Text("ML Kit may download language models (around 30 MB each) over Wi-Fi. " +
+                title = { Text(ui("Translate subtitles on this device?")) },
+                text = { Text(ui("ML Kit may download language models (around 30 MB each) over Wi-Fi. ") +
                     "After that, translation runs locally. Existing original subtitles " +
                     "will be kept so you can restore them.") },
                 confirmButton = {
                     TextButton(onClick = {
                         translationConsentDialog = false
                         startSubtitleTranslation()
-                    }) { Text("Translate") }
+                    }) { Text(ui("Translate")) }
                 },
                 dismissButton = {
                     TextButton(onClick = { translationConsentDialog = false }) {
-                        Text("Cancel")
+                        Text(ui("Cancel"))
                     }
                 }
             )
@@ -2152,7 +2219,7 @@ private fun RivoCaptionApp(
         if (cloudConsentDialog) {
             AlertDialog(
                 onDismissRequest = { cloudConsentDialog = false },
-                title = { Text("Upload this video to the cloud?") },
+                title = { Text(ui("Upload this video to the cloud?")) },
                 text = {
                     Text(
                         "This sends the COMPLETE selected video, including sound and " +
@@ -2165,11 +2232,11 @@ private fun RivoCaptionApp(
                     TextButton(onClick = {
                         cloudConsentDialog = false
                         beginCloudSpeechRecognition()
-                    }) { Text("Allow this upload") }
+                    }) { Text(ui("Allow this upload")) }
                 },
                 dismissButton = {
                     TextButton(onClick = { cloudConsentDialog = false }) {
-                        Text("Keep video local")
+                        Text(ui("Keep video local"))
                     }
                 }
             )
@@ -2205,9 +2272,9 @@ private fun RivoCaptionApp(
         if (whisperDownloadConsent) {
             AlertDialog(
                 onDismissRequest = { whisperDownloadConsent = false },
-                title = { Text("Download Whisper model in background?") },
+                title = { Text(ui("Download Whisper model in background?")) },
                 text = {
-                    Text("The selected model requires approximately " +
+                    Text(ui("The selected model requires approximately ") +
                         whisperQuality.approxMb + " MB of mobile data and " +
                         "extra free storage. Wi-Fi is recommended. " +
                         (if (whisperQuality == WhisperQuality.ULTRA ||
@@ -2235,10 +2302,10 @@ private fun RivoCaptionApp(
                                 Manifest.permission.POST_NOTIFICATIONS
                             )
                         }
-                    }) { Text("Download in background") }
+                    }) { Text(ui("Download in background")) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { whisperDownloadConsent = false }) { Text("Cancel") }
+                    TextButton(onClick = { whisperDownloadConsent = false }) { Text(ui("Cancel")) }
                 }
             )
         }
@@ -2246,9 +2313,9 @@ private fun RivoCaptionApp(
             val model = speechProfile.model
             AlertDialog(
                 onDismissRequest = { speechConsentDialog = false },
-                title = { Text("Download offline speech model?") },
+                title = { Text(ui("Download offline speech model?")) },
                 text = {
-                    Text("Download " + (model?.label ?: "language model") +
+                    Text(ui("Download ") + (model?.label ?: "language model") +
                         " (approximately " + (model?.downloadMb ?: 0) +
                         " MB). You can leave RivoCaption and the model download " +
                         "continues with an Android notification. Interrupted downloads " +
@@ -2270,11 +2337,11 @@ private fun RivoCaptionApp(
                                 )
                             }
                         }
-                    }) { Text("Start background download") }
+                    }) { Text(ui("Start background download")) }
                 },
                 dismissButton = {
                     TextButton(onClick = { speechConsentDialog = false }) {
-                        Text("Not now")
+                        Text(ui("Not now"))
                     }
                 }
             )
@@ -2325,13 +2392,13 @@ private fun CaptionDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(value = text, onValueChange = { text = it },
-                    label = { Text("Caption text") }, maxLines = 4)
+                    label = { Text(ui("Caption text")) }, maxLines = 4)
                 OutlinedTextField(value = start, onValueChange = { start = it },
-                    label = { Text("Start (seconds)") }, singleLine = true)
+                    label = { Text(ui("Start (seconds)")) }, singleLine = true)
                 OutlinedTextField(value = end, onValueChange = { end = it },
-                    label = { Text("End (seconds)") }, singleLine = true)
+                    label = { Text(ui("End (seconds)")) }, singleLine = true)
                 if (!valid) {
-                    Text("Enter text and a valid time range.", color = MaterialTheme.colorScheme.error,
+                    Text(ui("Enter text and a valid time range."), color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.labelSmall)
                 }
             }
@@ -2339,8 +2406,8 @@ private fun CaptionDialog(
         confirmButton = {
             Button(enabled = valid, onClick = {
                 if (valid && startMs != null && endMs != null) onSave(startMs, endMs, text.trim())
-            }) { Text("Save") }
+            }) { Text(ui("Save")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(ui("Cancel")) } }
     )
 }

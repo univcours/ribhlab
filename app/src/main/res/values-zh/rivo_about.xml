@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rivo_about_section">应用</string>
+    <string name="rivo_about_title">关于应用</string>
+    <string name="rivo_share_title">分享应用</string>
+    <string name="rivo_about_version">版本 %1$s</string>
+    <string name="rivo_about_description">创建、编辑和导出视频字幕。使用设备端语音识别或已配置的云服务。</string>
+    <string name="rivo_about_developer">由 RibhLab 开发</string>
+    <string name="rivo_about_close">关闭</string>
+    <string name="rivo_share_message">使用 RivoCaption 创建视频字幕：%1$s</string>
+    <string name="rivo_share_unavailable">没有可用的分享应用。</string>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rivo_about_section">APLICACIÓN</string>
+    <string name="rivo_about_title">Acerca de la aplicación</string>
+    <string name="rivo_share_title">Compartir aplicación</string>
+    <string name="rivo_about_version">Versión %1$s</string>
+    <string name="rivo_about_description">Crea, edita y exporta subtítulos de vídeo. Utiliza el reconocimiento de voz en el dispositivo o el servicio en la nube que hayas configurado.</string>
+    <string name="rivo_about_developer">Desarrollado por RibhLab</string>
+    <string name="rivo_about_close">Cerrar</string>
+    <string name="rivo_share_message">Crea subtítulos de vídeo con RivoCaption: %1$s</string>
+    <string name="rivo_share_unavailable">No hay ninguna aplicación disponible para compartir.</string>
+</resources>

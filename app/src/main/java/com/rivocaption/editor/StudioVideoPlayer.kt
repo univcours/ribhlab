@@ -162,7 +162,8 @@ fun StudioVideoPlayer(
     val caption = captions.lastOrNull {
         currentMs >= it.startMs && currentMs < it.endMs
     }
-    val previewText = caption?.text ?: if (showStyleSample) "مثال الترجمة • Caption sample" else null
+    val previewText = caption?.text ?: if (showStyleSample)
+        ui("Caption sample") else null
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val height = minOf(maxPreviewHeight, maxWidth / aspect).coerceAtLeast(100.dp)
@@ -183,7 +184,7 @@ fun StudioVideoPlayer(
                                         .padding(bottom = height * (1f - appearance.position(style)))
                                 )
                                 if (caption == null && showStyleSample) {
-                                    Text("SAMPLE · not exported", color = Color.White,
+                                    Text(ui("SAMPLE · not exported"), color = Color.White,
                                         fontSize = 10.sp,
                                         modifier = Modifier.align(Alignment.TopCenter)
                                             .background(Color(0x98000000))
@@ -203,7 +204,7 @@ fun StudioVideoPlayer(
                             modifier = Modifier.padding(14.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text("Cannot play this video", color = Color.White,
+                            Text(ui("Cannot play this video"), color = Color.White,
                                 style = MaterialTheme.typography.titleSmall)
                             Text(playbackError.orEmpty(), color = Color(0xFFFFD0D0),
                                 style = MaterialTheme.typography.bodySmall,
@@ -214,14 +215,14 @@ fun StudioVideoPlayer(
                                     loading = true
                                     player.prepare()
                                     player.play()
-                                }) { Text("Retry") }
+                                }) { Text(ui("Retry")) }
                                 TextButton(onClick = onChangeVideo) {
-                                    Text("Choose another")
+                                    Text(ui("Choose another"))
                                 }
                             }
                             if (canMakeCopy && !copying) {
                                 TextButton(onClick = startLocalCopy) {
-                                    Text("Save local copy & retry")
+                                    Text(ui("Save local copy & retry"))
                                 }
                             }
                             if (copying) {
@@ -229,11 +230,11 @@ fun StudioVideoPlayer(
                                     progress = { copyPercent / 100f },
                                     modifier = Modifier.fillMaxWidth()
                                 )
-                                Text("Copying video locally • " + copyPercent + "%",
+                                Text(ui("Copying video locally • ") + copyPercent + "%",
                                     color = Color.White,
                                     style = MaterialTheme.typography.labelSmall)
                                 TextButton(onClick = { copyJob?.cancel() }) {
-                                    Text("Cancel copy")
+                                    Text(ui("Cancel copy"))
                                 }
                             }
                             if (copyError != null) {
@@ -307,7 +308,7 @@ fun StudioVideoPlayer(
                         onSpeed = { speed = if (speed < 1.25f) 1.5f else 1f; player.setPlaybackSpeed(speed) },
                         onFullscreen = { expanded = false }
                     )
-                    TextButton(onClick = { expanded = false }) { Text("Close fullscreen") }
+                    TextButton(onClick = { expanded = false }) { Text(ui("Close fullscreen")) }
                 }
             }
         }

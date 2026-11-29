@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rivo_about_section">APLIKASI</string>
+    <string name="rivo_about_title">Tentang aplikasi</string>
+    <string name="rivo_share_title">Bagikan aplikasi</string>
+    <string name="rivo_about_version">Versi %1$s</string>
+    <string name="rivo_about_description">Buat, edit, dan ekspor subtitle video. Gunakan pengenalan suara di perangkat atau layanan cloud yang telah dikonfigurasi.</string>
+    <string name="rivo_about_developer">Dikembangkan oleh RibhLab</string>
+    <string name="rivo_about_close">Tutup</string>
+    <string name="rivo_share_message">Buat subtitle video dengan RivoCaption: %1$s</string>
+    <string name="rivo_share_unavailable">Tidak tersedia aplikasi untuk berbagi.</string>
+</resources>

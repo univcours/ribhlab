@@ -56,43 +56,42 @@ fun StudioSettingsSheet(
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Studio settings", style = MaterialTheme.typography.titleMedium,
+                Text(ui("Studio settings"), style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = onDismiss, modifier = Modifier.height(34.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Done") }
+                    contentPadding = PaddingValues(horizontal = 8.dp)) { Text(ui("Done")) }
             }
-            Text("SPEECH ENGINE", color = StudioFeatureColors.speech,
+            Text(ui("SPEECH ENGINE"), color = StudioFeatureColors.speech,
                 style = MaterialTheme.typography.labelMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                CompactStudioChip("Offline", !cloudMode,
+                CompactStudioChip(ui("Offline"), !cloudMode,
                     { onCloudMode(false) }, Modifier.weight(1f),
                     enabled = !isBusy, accent = StudioFeatureColors.speech)
-                CompactStudioChip("Cloud", cloudMode,
+                CompactStudioChip(ui("Cloud"), cloudMode,
                     { onCloudMode(true) }, Modifier.weight(1f),
                     enabled = !isBusy, accent = StudioFeatureColors.speech)
             }
             if (cloudMode) {
-                Text("Cloud speech requires a configured private endpoint and your consent. " +
-                    "Offline processing is preferred.",
+                Text(ui("Cloud speech needs a configured private server and your consent. Offline speech stays on your device."),
                     style = MaterialTheme.typography.bodySmall)
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    CompactStudioChip("Whisper · precise", whisperMode,
+                    CompactStudioChip(ui("Whisper · precise"), whisperMode,
                         { onWhisperMode(true) }, Modifier.weight(1f),
                         enabled = !isBusy, accent = StudioFeatureColors.speech)
-                    CompactStudioChip("Vosk · light", !whisperMode,
+                    CompactStudioChip(ui("Vosk · light"), !whisperMode,
                         { onWhisperMode(false) }, Modifier.weight(1f),
                         enabled = !isBusy, accent = StudioFeatureColors.speech)
                 }
             }
-            Text("SPOKEN LANGUAGE", color = StudioFeatureColors.speech,
+            Text(ui("SPOKEN LANGUAGE"), color = StudioFeatureColors.speech,
                 style = MaterialTheme.typography.labelMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf(
-                    "Auto" to "auto",
-                    "الدارجة" to "ar-MA",
-                    "Français" to "fr"
+                    ui("Auto") to "auto",
+                    ui("Moroccan Darija") to "ar-MA",
+                    ui("French") to "fr"
                 ).forEach { (label, code) ->
                     CompactStudioChip(
                         label, profile.code == code,
@@ -110,7 +109,7 @@ fun StudioSettingsSheet(
                     modifier = Modifier.fillMaxWidth().height(36.dp),
                     contentPadding = PaddingValues(horizontal = 8.dp)
                 ) {
-                    Text("Language: " +
+                    Text(ui("Language: ") +
                         (if (whisperMode && profile.code == "en")
                             "English (language locked, NOT faster)"
                          else profile.title) + "  ▾",
@@ -133,12 +132,11 @@ fun StudioSettingsSheet(
             }
             if (!cloudMode && whisperMode) {
                 if (profile.code == "en") {
-                    Text("English is a recognition language, NOT a fast mode. " +
-                        "For Moroccan Darija use الدارجة, or Auto to detect speech.",
+                    Text(ui("English chooses the spoken language, not the processing speed. For Moroccan audio, choose Moroccan Darija or Auto."),
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall)
                 }
-                Text("WHISPER MODEL", color = StudioFeatureColors.speech,
+                Text(ui("WHISPER MODEL"), color = StudioFeatureColors.speech,
                     style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf(WhisperQuality.BALANCED, WhisperQuality.ACCURATE).forEach { item ->
@@ -163,14 +161,14 @@ fun StudioSettingsSheet(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (quality == WhisperQuality.ULTRA || quality == WhisperQuality.ULTRA_FAST) {
-                    Text("OPTIONAL ULTRA SPEED CONTROLS",
+                    Text(ui("OPTIONAL ULTRA SPEED CONTROLS"),
                         color = StudioFeatureColors.speech,
                         style = MaterialTheme.typography.labelMedium)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Skip completely silent chunks",
+                            Text(ui("Skip completely silent chunks"),
                                 style = MaterialTheme.typography.bodyMedium)
-                            Text("Experimental, conservative silence check — not a full VAD.",
+                            Text(ui("Experimental, conservative silence check — not a full VAD."),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -180,8 +178,8 @@ fun StudioSettingsSheet(
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Adaptive CPU threads", style = MaterialTheme.typography.bodyMedium)
-                            Text("May improve speed; on some phones can increase heat.",
+                            Text(ui("Adaptive CPU threads"), style = MaterialTheme.typography.bodyMedium)
+                            Text(ui("May improve speed; on some phones can increase heat."),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -189,7 +187,7 @@ fun StudioSettingsSheet(
                             onCheckedChange = { onPerformance(performance.copy(adaptiveThreads = it)) },
                             enabled = !isBusy)
                     }
-                    Text("Audio chunk duration", style = MaterialTheme.typography.bodyMedium)
+                    Text(ui("Audio chunk duration"), style = MaterialTheme.typography.bodyMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(10, 20, 30).forEach { seconds ->
                             CompactStudioChip("$seconds sec", performance.chunkSeconds == seconds,
@@ -198,10 +196,7 @@ fun StudioSettingsSheet(
                                 accent = StudioFeatureColors.speech)
                         }
                     }
-                    Text("10 sec can show the first real result sooner; short chunks may " +
-                        "reduce sentence continuity. 20 sec is the original default. " +
-                        "30 sec takes longer to show the first completed part. " +
-                        "Changing the duration starts a separate saved transcription.",
+                    Text(ui("10-second chunks show results earlier but can lose sentence context. 20 seconds is the default. Changes start a separate saved transcription."),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -211,17 +206,17 @@ fun StudioSettingsSheet(
                         enabled = !isBusy && canBackupVosk,
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(6.dp)) {
-                        Text("Backup Vosk", style = MaterialTheme.typography.labelSmall)
+                        Text(ui("Backup Vosk"), style = MaterialTheme.typography.labelSmall)
                     }
                     OutlinedButton(onClick = onRestoreVosk,
                         enabled = !isBusy, modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(6.dp)) {
-                        Text("Restore model", style = MaterialTheme.typography.labelSmall)
+                        Text(ui("Restore model"), style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
             HorizontalDivider()
-            Text("VIDEO EXPORT", color = StudioFeatureColors.export,
+            Text(ui("VIDEO EXPORT"), color = StudioFeatureColors.export,
                 style = MaterialTheme.typography.labelMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 VideoResolution.entries.forEach { item ->
@@ -235,12 +230,12 @@ fun StudioSettingsSheet(
                     )
                 }
             }
-            Text("Original aspect ratio preserved.",
+            Text(ui("Original aspect ratio preserved."),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (privacyAvailable) {
                 HorizontalDivider()
-                TextButton(onClick = onPrivacyOptions) { Text("Privacy & ad options") }
+                TextButton(onClick = onPrivacyOptions) { Text(ui("Privacy & ad options")) }
             }
             HorizontalDivider()
             Text(stringResource(R.string.rivo_about_section),
@@ -268,7 +263,7 @@ fun StudioSettingsSheet(
             title = { Text(stringResource(R.string.rivo_about_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("RivoCaption", style = MaterialTheme.typography.titleLarge,
+                    Text(ui("RivoCaption"), style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold)
                     Text(stringResource(R.string.rivo_about_version,
                         BuildConfig.VERSION_NAME.removeSuffix("-debug")))

@@ -18,7 +18,9 @@ import androidx.compose.ui.unit.dp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudioHelpSheet(onDismiss: () -> Unit) {
-    var arabic by remember { mutableStateOf(true) }
+    // Help follows the globally selected interface language; there is no
+    // independent Arabic/Darija switch inside Help.
+    val arabic = LocalRivoUiLanguage.current == RivoUiLanguage.AR
     var query by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf<String?>(null) }
     val categories = remember(query) { StudioHelpContent.search(query) }
@@ -34,28 +36,19 @@ fun StudioHelpSheet(onDismiss: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (arabic) "مساعدة RivoCaption" else "RivoCaption Help",
+                Text(ui("Help") + " · RivoCaption",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f))
                 TextButton(onClick = onDismiss) {
-                    Text(if (arabic) "إغلاق" else "Close")
+                    Text(if (arabic) "إغلاق" else ui("Close"))
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = arabic, onClick = { arabic = true },
-                    label = { Text("العربية") }
-                )
-                FilterChip(
-                    selected = !arabic, onClick = { arabic = false },
-                    label = { Text("English") }
-                )
             }
             OutlinedTextField(
                 value = query, onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text(if (arabic) "ابحث عن إعداد أو ميزة" else "Search settings or features") },
+                label = { Text(if (arabic) "ابحث عن إعداد أو ميزة"
+                    else ui("Search settings or features")) },
                 singleLine = true,
                 trailingIcon = {
                     if (query.isNotBlank()) TextButton(onClick = { query = "" }) {
@@ -64,8 +57,8 @@ fun StudioHelpSheet(onDismiss: () -> Unit) {
                 }
             )
             Text(
-                if (arabic) "اضغط على قسم باش تشوف الشرح. About وShare كاينين فـSettings."
-                else "Tap a section to read the guide. About and Share are in Settings.",
+                if (arabic) "اضغط على أحد الأقسام لقراءة التفاصيل. تتوفر ميزتا «حول التطبيق» و«المشاركة» ضمن الإعدادات."
+                else ui("Tap a section to read the guide. About and Share are in Settings."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -77,8 +70,8 @@ fun StudioHelpSheet(onDismiss: () -> Unit) {
                 if (categories.isEmpty()) {
                     item {
                         Text(
-                            if (arabic) "ما لقينا حتى إعداد بهاد الكلمة."
-                            else "No matching setting found.",
+                            if (arabic) "لم يُعثر على إعداد مطابق لعبارة البحث."
+                            else ui("No matching setting found."),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -99,7 +92,7 @@ fun StudioHelpSheet(onDismiss: () -> Unit) {
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    if (arabic) category.arabicTitle else category.title,
+                                    if (arabic) category.arabicTitle else ui(category.title),
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.weight(1f)
@@ -115,7 +108,7 @@ fun StudioHelpSheet(onDismiss: () -> Unit) {
                                     )
                                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text(
-                                            if (arabic) entry.arabicName else entry.name,
+                                            if (arabic) entry.arabicName else ui(entry.name),
                                             fontWeight = FontWeight.SemiBold,
                                             style = MaterialTheme.typography.bodyMedium
                                         )
