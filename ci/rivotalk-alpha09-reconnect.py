@@ -180,7 +180,7 @@ engine.write_text(s,encoding='utf-8')
 
 assert s.count('fun join(name:String,device:BluetoothDevice)')==1
 assert s.count('private fun verify(socket:BluetoothSocket,link:SecureLink,g:Long,fingerprint:String)')==1
-assert 'status("Connection lost · reconnecting…")' in s
+assert 'status="Connection lost · reconnecting…"' in s
 assert 'lastPong.get()>38_000L' in s
 assert 'peer.send(Wire.PING)' in s
 assert 'Wire.PONG->upstream?.lastPong' in s
