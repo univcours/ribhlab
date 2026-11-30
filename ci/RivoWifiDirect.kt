@@ -88,9 +88,9 @@ internal class RivoWifiDirect(
     private fun startInternal(host:Boolean,own:String?,expected:String?){
         stop()
         isHost=host;serviceFingerprint=own;expectedFingerprint=expected
-        if(manager==null){report("Wi-Fi Direct unsupported");return}
+        val m=manager?:run{report("Wi-Fi Direct unsupported");return}
         if(!havePermission()){report("Wi-Fi Direct permission needed");return}
-        val ch=runCatching{manager.initialize(context,context.mainLooper,null)}.getOrNull()
+        val ch=runCatching{m.initialize(context,context.mainLooper,null)}.getOrNull()
             ?:run{report("Wi-Fi Direct unavailable");return}
         channel=ch
         enabled.set(true)
@@ -111,13 +111,13 @@ internal class RivoWifiDirect(
                 mapOf("fp" to fp,"proto" to "2"))
             advertisedService=service
             runCatching{
-                manager.addLocalService(ch,service,object:WifiP2pManager.ActionListener{
+                m.addLocalService(ch,service,object:WifiP2pManager.ActionListener{
                     override fun onSuccess(){report("Wi-Fi Direct standby")}
                     override fun onFailure(reason:Int){report("Wi-Fi service unavailable: $reason")}
                 })
             }
         }else{
-            manager.setDnsSdResponseListeners(
+            m.setDnsSdResponseListeners(
                 ch,
                 WifiP2pManager.DnsSdServiceResponseListener { _,_,_ -> },
                 WifiP2pManager.DnsSdTxtRecordListener { domain,record,device ->
