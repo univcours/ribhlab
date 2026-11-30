@@ -1,9 +1,11 @@
 name: RivoSticker 1.0.7 - original key APK
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/rivosticker-v107-original-key-apk.yml']
   workflow_dispatch:
+    inputs:
+      staging_sha256:
+        required: true
+        type: string
+        description: Exact SHA256 from the verified local unsigned APK
 permissions:
   contents: write
 concurrency:
@@ -14,47 +16,38 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
+      GH_TOKEN: ${{ github.token }}
+      STAGING_SHA256: ${{ inputs.staging_sha256 }}
       SOURCE_SHA: 9ab40a2a27a723d3053781db40911c51323e4b73
       EXPECTED_SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E
     steps:
-      - name: Check out exact private RivoSticker studio source
-        uses: actions/checkout@v4
-        with:
-          repository: univcours/RivoSticker
-          ref: 9ab40a2a27a723d3053781db40911c51323e4b73
-          token: ${{ secrets.RIVOSTICKER_ARTIFACT_READ_TOKEN || secrets.RIVONFC_ARTIFACT_READ_TOKEN }}
-          persist-credentials: false
-          path: source
-      - name: Verify source version
-        working-directory: source
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          grep -F 'versionCode = 8' app/build.gradle.kts
-          grep -F 'versionName = "1.0.7"' app/build.gradle.kts
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
-      - name: Install Android SDK
+      - name: Install Android signing tools
         run: |
           set -euo pipefail
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
-      - name: Restore verified Gradle wrapper
-        working-directory: source
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.0.0'
+      - name: Retrieve exact unsigned APK from restricted draft staging
         run: |
           set -euo pipefail
-          curl --fail --location --retry 3 --output gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.13.0/gradle/wrapper/gradle-wrapper.jar
-          echo '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  gradle/wrapper/gradle-wrapper.jar' | sha256sum --check --status
-          chmod +x gradlew
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Build release APK without signing secrets
-        working-directory: source
-        run: |
-          set -euo pipefail
-          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
-          test -s app/build/outputs/apk/release/app-release-unsigned.apk
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/release/app-release-unsigned.apk > "$RUNNER_TEMP/badging.txt"
+          [[ "$STAGING_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          mkdir -p incoming
+          gh release download rivosticker-v1.0.7-unsigned-studio-9ab40a2 --repo "$GITHUB_REPOSITORY" --dir incoming
+          APK=incoming/RivoSticker-1.0.7-UNSIGNED.apk
+          test -s "$APK"
+          printf '%s  %s\n' "$STAGING_SHA256" "$APK" | sha256sum --check
+          grep -Fx "SOURCE_BUILD_COMMIT=$SOURCE_SHA" incoming/SOURCE-IDENTITY.txt
+          grep -Fx "UNSIGNED_APK_SHA256=$STAGING_SHA256" incoming/SOURCE-IDENTITY.txt
+          grep -Fx 'PACKAGE=com.ribhlab.rivosticker' incoming/SOURCE-IDENTITY.txt
+          grep -Fx 'VERSION_CODE=8' incoming/SOURCE-IDENTITY.txt
+          grep -Fx 'VERSION_NAME=1.0.7' incoming/SOURCE-IDENTITY.txt
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          "$TOOLS/aapt" dump badging "$APK" > "$RUNNER_TEMP/badging.txt"
           grep -F "package: name='com.ribhlab.rivosticker' versionCode='8' versionName='1.0.7'" "$RUNNER_TEMP/badging.txt"
-          ! grep -q 'application-debuggable' "$RUNNER_TEMP/badging.txt"
+          ! grep -q application-debuggable "$RUNNER_TEMP/badging.txt"
+          if "$TOOLS/apksigner" verify "$APK" >/dev/null 2>&1; then
+            echo 'Reject unexpectedly signed input'; exit 1
+          fi
       - name: Sign and verify original certificate
         env:
           KEY_B64: ${{ secrets.RIVO_CORRECT_KEYSTORE_BASE64 }}
@@ -71,7 +64,7 @@ jobs:
           test "$ACTUAL" = "$EXPECTED_SHA1"
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           mkdir -p signed
-          "$TOOLS/zipalign" -P 16 -f 4 source/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$TOOLS/zipalign" -P 16 -f 4 incoming/RivoSticker-1.0.7-UNSIGNED.apk "$RUNNER_TEMP/aligned.apk"
           "$TOOLS/apksigner" sign --ks "$KEY" --ks-type PKCS12 --ks-key-alias key0 --ks-pass env:KEY_PASS --key-pass env:KEY_PASS --out signed/RivoSticker-1.0.7-RivoScan-SIGNED.apk "$RUNNER_TEMP/aligned.apk"
           "$TOOLS/apksigner" verify --verbose --print-certs signed/RivoSticker-1.0.7-RivoScan-SIGNED.apk > "$RUNNER_TEMP/verified.txt"
           EXPECTED_HEX="$(printf '%s' "$EXPECTED_SHA1" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
