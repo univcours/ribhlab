@@ -59,7 +59,8 @@ jobs:
           done
           printf '%s  %s\n' "$AAB_SHA256" incoming/RivoSticker-1.0.7-UNSIGNED.aab | sha256sum --check
           unzip -tqq incoming/RivoSticker-1.0.7-UNSIGNED.aab
-          if unzip -Z1 incoming/RivoSticker-1.0.7-UNSIGNED.aab | grep -E '^META-INF/[^/]+\.(RSA|DSA|EC)
+          unzip -Z1 incoming/RivoSticker-1.0.7-UNSIGNED.aab > "$RUNNER_TEMP/aab-entries.txt"
+          if grep -E '^META-INF/[^/]+\.(RSA|DSA|EC)$' "$RUNNER_TEMP/aab-entries.txt"; then exit 1; fi
           APK=incoming/RivoSticker-1.0.7-UNSIGNED.apk
           test -s "$APK"
           printf '%s  %s\n' "$STAGING_SHA256" "$APK" | sha256sum --check
@@ -119,58 +120,5 @@ jobs:
             signed/RivoSticker-1.0.7-RivoScan-SIGNED.apk
             signed/RivoSticker-1.0.7-RivoScan-SIGNED.aab
             signed/SOURCE-IDENTITY.txt
-            signed/SHA256SUMS.txt
-          fail_on_unmatched_files: true
-; then exit 1; fi
-          APK=incoming/RivoSticker-1.0.7-UNSIGNED.apk
-          test -s "$APK"
-          printf '%s  %s\n' "$STAGING_SHA256" "$APK" | sha256sum --check
-          sed -i 's/\r$//' incoming/SOURCE-IDENTITY.txt
-          grep -Fx "SOURCE_BUILD_COMMIT=$SOURCE_SHA" incoming/SOURCE-IDENTITY.txt
-          grep -Fx "UNSIGNED_APK_SHA256=$STAGING_SHA256" incoming/SOURCE-IDENTITY.txt
-          grep -Fx 'PACKAGE=com.ribhlab.rivosticker' incoming/SOURCE-IDENTITY.txt
-          grep -Fx 'VERSION_CODE=8' incoming/SOURCE-IDENTITY.txt
-          grep -Fx 'VERSION_NAME=1.0.7' incoming/SOURCE-IDENTITY.txt
-          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-          "$TOOLS/aapt" dump badging "$APK" > "$RUNNER_TEMP/badging.txt"
-          grep -F "package: name='com.ribhlab.rivosticker' versionCode='8' versionName='1.0.7'" "$RUNNER_TEMP/badging.txt"
-          ! grep -q application-debuggable "$RUNNER_TEMP/badging.txt"
-          if "$TOOLS/apksigner" verify "$APK" >/dev/null 2>&1; then
-            echo 'Reject unexpectedly signed input'; exit 1
-          fi
-      - name: Sign and verify original certificate
-        env:
-          KEY_B64: ${{ secrets.RIVO_CORRECT_KEYSTORE_BASE64 }}
-          KEY_PASS: ${{ secrets.RIVO_CORRECT_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          umask 077
-          test -n "$KEY_B64" && test -n "$KEY_PASS"
-          KEY="$RUNNER_TEMP/rivosticker-v107-original.p12"
-          trap 'rm -f "$KEY" "$RUNNER_TEMP/aligned.apk"' EXIT
-          printf '%s' "$KEY_B64" | base64 -d > "$KEY"
-          CERT="$(keytool -list -v -storetype PKCS12 -keystore "$KEY" -storepass:env KEY_PASS -alias key0)"
-          ACTUAL="$(printf '%s\n' "$CERT" | awk '$1=="SHA1:" {print $2; exit}')"
-          test "$ACTUAL" = "$EXPECTED_SHA1"
-          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-          mkdir -p signed
-          "$TOOLS/zipalign" -P 16 -f 4 incoming/RivoSticker-1.0.7-UNSIGNED.apk "$RUNNER_TEMP/aligned.apk"
-          "$TOOLS/apksigner" sign --ks "$KEY" --ks-type PKCS12 --ks-key-alias key0 --ks-pass env:KEY_PASS --key-pass env:KEY_PASS --out signed/RivoSticker-1.0.7-RivoScan-SIGNED.apk "$RUNNER_TEMP/aligned.apk"
-          "$TOOLS/apksigner" verify --verbose --print-certs signed/RivoSticker-1.0.7-RivoScan-SIGNED.apk > "$RUNNER_TEMP/verified.txt"
-          EXPECTED_HEX="$(printf '%s' "$EXPECTED_SHA1" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          grep -iF "certificate SHA-1 digest: $EXPECTED_HEX" "$RUNNER_TEMP/verified.txt"
-          (cd signed && sha256sum *.apk > SHA256SUMS.txt)
-          echo "Original RivoScan upload certificate verified; source $SOURCE_SHA" >> "$GITHUB_STEP_SUMMARY"
-      - name: Publish only verified APK and checksum to existing GitHub distribution repository
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: rivosticker-v1.0.7-signed
-          name: RivoSticker Studio 1.0.7 - original RivoScan signed
-          prerelease: true
-          body: |
-            RivoSticker Studio 1.0.7 (versionCode 8), exact source 9ab40a2.
-            Release APK signed with verified original RivoScan upload certificate. Google Play publication is separate.
-          files: |
-            signed/RivoSticker-1.0.7-RivoScan-SIGNED.apk
             signed/SHA256SUMS.txt
           fail_on_unmatched_files: true
