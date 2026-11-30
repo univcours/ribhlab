@@ -27,6 +27,8 @@ jobs:
           repository: univcours/RivoCaption
           ref: 3b9c9eb113806516aacfde7540d9743152237bd6
           path: source
+          # Reuse the existing read-only handoff credential used by the original private-repo signers.
+          token: ${{ secrets.RIVONFC_ARTIFACT_READ_TOKEN || secrets.RIVOSTICKER_ARTIFACT_READ_TOKEN }}
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
