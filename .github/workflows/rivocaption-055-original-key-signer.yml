@@ -14,7 +14,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RIVO_KEY_B64: ${{ secrets.RIVO_CORRECT_KEYSTORE_BASE64 }}
       RIVO_KEY_PASS: ${{ secrets.RIVO_CORRECT_KEY_PASSWORD }}
-      SOURCE_COMMIT: 07c6ad10069fc68fae5d78e48cfcf426da18991b
+      SOURCE_COMMIT: bcdba974805f4408559b89c8053ce671bf107ab1
       EXPECTED_UPLOAD_CERT: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E
       STAGING: rivocaption-v0.4.15-code29-unsigned-local-verified
       SIGNED: rivocaption-v0.4.15-code29-original-key-signed
