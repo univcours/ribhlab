@@ -112,20 +112,14 @@ jobs:
           jarsigner -verify signed/*.aab
           keytool -printcert -jarfile signed/*.aab | grep -F 'SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
           (cd signed && sha256sum *.apk *.aab > SHA256SUMS.txt)
-      - name: Store verified binaries in a draft GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          gh release create "rivotalk-alpha11-build-${GITHUB_RUN_ID}" signed/*.aab signed/*.apk signed/SHA256SUMS.txt --draft --target "$HEAD_SHA" --title "RivoTalk alpha11 real link quality estimation, weak-link warning, reconnect and speaker control" --notes "Private draft build for Play Console submission; not a public release."
-      - name: Provide downloadable signed alpha11 APK
+      - name: Upload verified signed alpha11 APK and AAB for testing
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: RivoTalk-alpha11-APK-SIGNED
           path: |
             signed/RivoTalk-0.1.0-alpha11-RivoScan-SIGNED.apk
+            signed/RivoTalk-0.1.0-alpha11-RivoScan-SIGNED.aab
             signed/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
