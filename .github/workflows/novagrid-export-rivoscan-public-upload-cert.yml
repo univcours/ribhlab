@@ -1,0 +1,60 @@
+name: NovaGrid - export public RivoScan certificate for optional Play upload-key reset
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/novagrid-export-rivoscan-public-upload-cert.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: novagrid-public-rivoscan-upload-certificate
+  cancel-in-progress: false
+jobs:
+  export-public-certificate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      EXPECTED_SHA1: 'E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
+    steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Export ONLY the public X509 certificate from the already signed NovaGrid AAB
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p source public
+          gh release download novagrid-v2000026-rivoscan-original-signed --repo "$GITHUB_REPOSITORY" --pattern 'NovaGrid-Cosmic-Play-2000026-RivoScan-SIGNED.aab' --dir source
+          signed=source/NovaGrid-Cosmic-Play-2000026-RivoScan-SIGNED.aab
+          test -s "$signed"
+          jarsigner -verify "$signed" > /dev/null
+          keytool -printcert -rfc -jarfile "$signed" > "$RUNNER_TEMP/cert-output.txt"
+          awk '/-----BEGIN CERTIFICATE-----/{printing=1} printing{print} /-----END CERTIFICATE-----/{printing=0}' "$RUNNER_TEMP/cert-output.txt" > public/RivoScan-public-upload-certificate-for-NovaGrid.pem
+          pem=public/RivoScan-public-upload-certificate-for-NovaGrid.pem
+          openssl x509 -in "$pem" -noout -checkend 0
+          actual="$(openssl x509 -in "$pem" -noout -fingerprint -sha1 | sed -E 's/^.*Fingerprint=//')"
+          if [ "$actual" != "$EXPECTED_SHA1" ]; then echo "::error::Exported certificate not expected RivoScan original certificate"; exit 1; fi
+          test "$(grep -c '^-----BEGIN CERTIFICATE-----$' "$pem")" -eq 1
+          test "$(grep -c '^-----END CERTIFICATE-----$' "$pem")" -eq 1
+          ! grep -Eq -- 'PRIVATE KEY|BEGIN .*KEY' "$pem"
+          (cd public && sha256sum *.pem > SHA256SUMS.txt)
+          echo 'NOVAGRID_RESET_CERT_PUBLIC_ONLY=true' >> "$GITHUB_STEP_SUMMARY"
+          echo "Verified public certificate SHA1 $EXPECTED_SHA1" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish certificate artifact for user's Google Play upload-key reset request
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=novagrid-rivoscan-public-upload-cert-20261130
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Certificate release already exists; no overwrite'
+          else
+            gh release create "$tag" public/* --repo "$GITHUB_REPOSITORY" --prerelease --title 'NovaGrid - public RivoScan upload certificate for optional Google Play reset' --notes 'PUBLIC CERTIFICATE ONLY, NO PRIVATE KEY. Google Play currently rejects NovaGrid AABs signed with this key until its upload certificate has been replaced or the original NovaGrid key is used. Account owner must review/approve reset in Google Play Console.'
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NovaGrid-RivoScan-public-upload-certificate
+          path: public/
+          retention-days: 30
+          if-no-files-found: error
