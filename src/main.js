@@ -97,6 +97,7 @@ import './rivo-android-surface-04590.css';
 import './rivo-file-icons-04590.css';
 // Final 0.45.93 mobile toolbar correction: true optical centering for all five header items.
 import './rivo-centered-header-04593.css';
+import './rivo-visual-polish-04596.css';
 import {isDismissSwipe,canStartModalSwipe} from './swipe-dismiss.js';
 import {installToolHelp,refreshToolHelp} from './tool-help.js';
 import {checkPlayUpdate} from './play-updates.js';
