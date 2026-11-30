@@ -32,6 +32,7 @@ jobs:
           gh release download rivocaption-v0.4.14-code28-unsigned-local-verified \
             --repo univcours/ribhlab --dir incoming
           FILE=incoming/RivoCaption-0.4.14-code28-UNSIGNED.aab
+          if [ ! -s "$FILE" ]; then cat incoming/unsigned-aab.part-* > "$FILE"; fi
           test -s "$FILE"
           APK=incoming/RivoCaption-0.4.14-code28-UNSIGNED.apk
           if [ ! -s "$APK" ]; then cat incoming/unsigned-apk.part-* > "$APK"; fi
