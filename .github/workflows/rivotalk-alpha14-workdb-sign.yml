@@ -131,8 +131,8 @@ jobs:
           grep -F 'isShrinkResources = true' "$APP/build.gradle.kts"
           grep -F 'proguard-android-optimize.txt' "$APP/build.gradle.kts"
           grep -F 'implementation("androidx.fragment:fragment:1.9.1")' "$APP/build.gradle.kts"
-          grep -F '-keep class androidx.work.impl.WorkDatabase_Impl { *; }' "$APP/proguard-rules.pro"
-          grep -F '-keep class * extends androidx.work.InputMerger { public <init>(); }' "$APP/proguard-rules.pro"
+          grep -F -- '-keep class androidx.work.impl.WorkDatabase_Impl { *; }' "$APP/proguard-rules.pro"
+          grep -F -- '-keep class * extends androidx.work.InputMerger { public <init>(); }' "$APP/proguard-rules.pro"
           if grep -E -- '^-dont(obfuscate|optimize|shrink)' "$APP/proguard-rules.pro"; then
             echo 'Unsafe optimization disabling keep rule'
             exit 1
