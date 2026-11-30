@@ -20,7 +20,7 @@ jobs:
           unzip -q /tmp/rivotalk.zip -d /tmp
           find /tmp/RivoTalk/app/src/main -type f | sort
           for f in /tmp/RivoTalk/app/src/main/AndroidManifest.xml /tmp/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/*.kt; do
-            case "$f" in *AudioEngine*|*Crypto*) continue;; esac
+            case "$f" in *Crypto*) continue;; esac
             echo "### BEGIN $f"
             cat "$f"
             echo "### END $f"
