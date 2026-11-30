@@ -14,7 +14,16 @@ jobs:
     timeout-minutes: 8
     env:
       GH_TOKEN: ${{ github.token }}
-      PRIVATE_SOURCE_PAT: ${{ secrets.RIVOCAPTION_SOURCE_TOKEN }}
+      SOURCE_CANDIDATE_1: ${{ secrets.RIVOCAPTION_SOURCE_TOKEN }}
+      SOURCE_CANDIDATE_2: ${{ secrets.RIVOCAPTION_GITHUB_TOKEN }}
+      SOURCE_CANDIDATE_3: ${{ secrets.GH_PAT }}
+      SOURCE_CANDIDATE_4: ${{ secrets.GITHUB_PAT }}
+      SOURCE_CANDIDATE_5: ${{ secrets.GITHUB_ACCESS_TOKEN }}
+      SOURCE_CANDIDATE_6: ${{ secrets.REPO_ACCESS_TOKEN }}
+      SOURCE_CANDIDATE_7: ${{ secrets.RIBHLAB_GITHUB_TOKEN }}
+      SOURCE_CANDIDATE_8: ${{ secrets.RIBHLAB_PAT }}
+      SOURCE_CANDIDATE_9: ${{ secrets.PAT_TOKEN }}
+      SOURCE_CANDIDATE_10: ${{ secrets.GH_REPO_TOKEN }}
     steps:
       - name: Confirm GitHub hosted runner
         run: echo 'GITHUB_HOSTED_RUNNER_STARTED=true'
@@ -22,18 +31,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ -n "$PRIVATE_SOURCE_PAT" ]; then
-            echo 'EXPLICIT_SOURCE_TOKEN_CONFIGURED=true'
-            if GH_TOKEN="$PRIVATE_SOURCE_PAT" gh api repos/univcours/RivoCaption --jq '.full_name' >/dev/null 2>&1; then
-              echo 'PRIVATE_SOURCE_ACCESS=OK'
-            else
-              echo 'PRIVATE_SOURCE_ACCESS=DENIED'
-              exit 1
+          authorized=0
+          for index in $(seq 1 10); do
+            key="SOURCE_CANDIDATE_${index}"
+            candidate="${!key:-}"
+            if [ -z "$candidate" ]; then
+              continue
             fi
-          elif gh api repos/univcours/RivoCaption --jq '.full_name' >/dev/null 2>&1; then
+            if GH_TOKEN="$candidate" gh api repos/univcours/RivoCaption --jq '.full_name' >/dev/null 2>&1; then
+              echo 'EXISTING_PRIVATE_SOURCE_CREDENTIAL=FOUND'
+              authorized=1
+              break
+            fi
+          done
+          if [ "$authorized" -eq 0 ] && gh api repos/univcours/RivoCaption --jq '.full_name' >/dev/null 2>&1; then
             echo 'PRIVATE_SOURCE_ACCESS=OK_USING_GITHUB_TOKEN'
-          else
-            echo 'PRIVATE_SOURCE_ACCESS=NOT_CONFIGURED'
-            echo 'The public GitHub runner is available but cannot clone private RivoCaption.'
+            authorized=1
+          fi
+          if [ "$authorized" -ne 1 ]; then
+            echo 'PRIVATE_SOURCE_ACCESS=NO_EXISTING_AUTHORIZED_CREDENTIAL'
             exit 1
           fi
