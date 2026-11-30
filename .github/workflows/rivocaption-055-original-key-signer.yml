@@ -1,0 +1,103 @@
+name: RivoCaption 0.4.15 (29) — original-key verified signer
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: rivocaption-055-code29-original-signing
+  cancel-in-progress: false
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RIVO_KEY_B64: ${{ secrets.RIVO_CORRECT_KEYSTORE_BASE64 }}
+      RIVO_KEY_PASS: ${{ secrets.RIVO_CORRECT_KEY_PASSWORD }}
+      SOURCE_COMMIT: 07c6ad10069fc68fae5d78e48cfcf426da18991b
+      EXPECTED_UPLOAD_CERT: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E
+      STAGING: rivocaption-v0.4.15-code29-unsigned-local-verified
+      SIGNED: rivocaption-v0.4.15-code29-original-key-signed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Download complete checksum-verified local optimized AAB
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p incoming signed
+          gh release download "$STAGING" --repo "$GITHUB_REPOSITORY" --pattern 'unsigned-aab.part-???' --dir incoming
+          gh release download "$STAGING" --repo "$GITHUB_REPOSITORY" --pattern 'SOURCE-IDENTITY-055.txt' --dir incoming
+          gh release download "$STAGING" --repo "$GITHUB_REPOSITORY" --pattern 'SHA256SUMS.txt' --dir incoming
+          FILE=incoming/RivoCaption-0.4.15-code29-UNSIGNED.aab
+          : > "$FILE"
+          count=$(find incoming -maxdepth 1 -type f -name 'unsigned-aab.part-???' | wc -l)
+          test "$count" -ge 4 && test "$count" -le 60
+          for i in $(seq 0 $((count-1))); do
+            printf -v n '%03d' "$i"
+            test -s "incoming/unsigned-aab.part-$n"
+            cat "incoming/unsigned-aab.part-$n" >> "$FILE"
+          done
+          test -s "$FILE"
+          (cd incoming && sha256sum -c SHA256SUMS.txt)
+          sed -i 's/\r$//' incoming/SOURCE-IDENTITY-055.txt
+          for expected in "PACKAGE=com.rivocaption.editor" "VERSION_NAME=0.4.15" \
+            "VERSION_CODE=29" "SOURCE_BUILD_COMMIT=$SOURCE_COMMIT" \
+            "LOCAL_UNIT_TESTS=67" "STRICT_UI_LANGUAGES=14" \
+            "ORIGINAL_ADMOB_BUILD_CONFIG=TRUE" "AAB_INPUT_UNSIGNED=TRUE" \
+            "R8_MAPPING_PRESENT=TRUE" "EDGE_TO_EDGE_ENABLED=TRUE"; do
+            grep -Fx "$expected" incoming/SOURCE-IDENTITY-055.txt
+          done
+          expected_sha=$(sha256sum "$FILE" | cut -d' ' -f1)
+          grep -Fx "UNSIGNED_AAB_SHA256=$expected_sha" incoming/SOURCE-IDENTITY-055.txt
+          unzip -t "$FILE" | tail -n 2
+          unzip -Z1 "$FILE" | grep -Fx base/manifest/AndroidManifest.xml
+          if unzip -Z1 "$FILE" | grep -Eq '^META-INF/[^/]+\.(RSA|DSA|EC)$'; then
+            echo 'Unexpected signed input: refusing ambiguous signer state'; exit 1
+          fi
+          echo "CHECKSUM_VERIFIED_CODE29_OPTIMIZED_AAB=TRUE" >> "$GITHUB_STEP_SUMMARY"
+      - name: Sign with original verified Play upload certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$RIVO_KEY_B64" && test -n "$RIVO_KEY_PASS"
+          umask 077
+          printf '%s' "$RIVO_KEY_B64" | base64 --decode > "$RUNNER_TEMP/rivo-original.p12"
+          chmod 600 "$RUNNER_TEMP/rivo-original.p12"
+          keytool -list -v -storetype PKCS12 -keystore "$RUNNER_TEMP/rivo-original.p12" \
+            -storepass:env RIVO_KEY_PASS -alias key0 | grep -F "SHA1: $EXPECTED_UPLOAD_CERT"
+          cp incoming/RivoCaption-0.4.15-code29-UNSIGNED.aab \
+            signed/RivoCaption-0.4.15-ORIGINAL-KEY-SIGNED.aab
+          jarsigner -keystore "$RUNNER_TEMP/rivo-original.p12" -storetype PKCS12 \
+            -storepass:env RIVO_KEY_PASS -keypass:env RIVO_KEY_PASS \
+            -sigalg SHA256withRSA -digestalg SHA-256 \
+            signed/RivoCaption-0.4.15-ORIGINAL-KEY-SIGNED.aab key0
+          jarsigner -verify signed/RivoCaption-0.4.15-ORIGINAL-KEY-SIGNED.aab \
+            > "$RUNNER_TEMP/rivo-code29-sig.txt" 2>&1
+          grep -F 'jar verified' "$RUNNER_TEMP/rivo-code29-sig.txt"
+          keytool -printcert -jarfile signed/RivoCaption-0.4.15-ORIGINAL-KEY-SIGNED.aab \
+            | grep -F "SHA1: $EXPECTED_UPLOAD_CERT"
+          (cd signed && sha256sum RivoCaption-0.4.15-ORIGINAL-KEY-SIGNED.aab > SHA256SUMS.txt)
+          cp incoming/SOURCE-IDENTITY-055.txt signed/SOURCE-IDENTITY-055.txt
+          printf '%s\n' 'ORIGINAL_PLAY_UPLOAD_CERT_VERIFIED=TRUE' \
+            'AAB_JARSIGNER_VERIFIED=TRUE' 'GOOGLE_PLAY_STATUS=NOT_YET_PUBLISHED' \
+            >> signed/SOURCE-IDENTITY-055.txt
+          echo "CODE29_ORIGINAL_UPLOAD_CERT_VERIFIED=TRUE" >> "$GITHUB_STEP_SUMMARY"
+      - name: Save signed candidate for unchanged original RibhLab Publisher
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$SIGNED" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Signed candidate tag already exists; refusing overwrite'; exit 1
+          fi
+          gh release create "$SIGNED" \
+            signed/RivoCaption-0.4.15-ORIGINAL-KEY-SIGNED.aab \
+            signed/SHA256SUMS.txt signed/SOURCE-IDENTITY-055.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --title 'RivoCaption 0.4.15 (29) original-key signed verified candidate' \
+            --notes 'SHA256 verified, R8 optimized, verified Android 15 edge-to-edge, responsive UI, 14 interface languages and unchanged original Google Play upload certificate. Not yet published to Play.'
+          echo "CODE29_ORIGINAL_SIGNED_AAB_RELEASED=TRUE" >> "$GITHUB_STEP_SUMMARY"
+      - name: Wipe key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/rivo-original.p12"
