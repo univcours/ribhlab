@@ -8,7 +8,7 @@ permissions:
   contents: write
 concurrency:
   group: rivosticker-v107-original-key
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   signed-apk:
     runs-on: ubuntu-latest
@@ -26,11 +26,11 @@ jobs:
           mkdir -p incoming source
           for i in $(seq 1 120); do
             gh api "repos/$GITHUB_REPOSITORY/releases/463813234" > "$RUNNER_TEMP/staging.json"
-            if jq -e '.draft == true and any(.assets[]; .name=="RivoSticker-1.0.7-source-local.zip" and .state=="uploaded")' "$RUNNER_TEMP/staging.json" >/dev/null; then break; fi
+            if jq -e '.draft == true and any(.assets[]; .name=="RivoSticker-1.0.7-source.zip" and .state=="uploaded")' "$RUNNER_TEMP/staging.json" >/dev/null; then break; fi
             if [ "$i" = 120 ]; then echo 'Exact source archive not uploaded'; exit 1; fi
             sleep 10
           done
-          asset="$(jq -er '.assets[] | select(.name=="RivoSticker-1.0.7-source-local.zip" and .state=="uploaded") | .id' "$RUNNER_TEMP/staging.json")"
+          asset="$(jq -er '.assets[] | select(.name=="RivoSticker-1.0.7-source.zip" and .state=="uploaded") | .id' "$RUNNER_TEMP/staging.json")"
           gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > incoming/source.zip
           echo '1ba5c18b0d56e5df97a6da86714104937755d0f67a848ed7a81664fafca3017f  incoming/source.zip' | sha256sum --check
           python3 - <<'PY'
