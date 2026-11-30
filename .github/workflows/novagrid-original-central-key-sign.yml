@@ -1,0 +1,104 @@
+name: NovaGrid — verified central original-key AAB signing
+on:
+  workflow_dispatch:
+    inputs:
+      staging_tag:
+        description: 'Existing unsigned NovaGrid release (novagrid-unsigned-<run id>)'
+        required: true
+        type: string
+      expected_sha256:
+        description: 'SHA256 of source unsigned AAB'
+        required: true
+        type: string
+      version_code:
+        description: 'Verified bundle versionCode, strictly newer than existing production'
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: novagrid-central-sign
+  cancel-in-progress: false
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      STAGING_TAG: ${{ inputs.staging_tag }}
+      EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
+      VERSION_CODE: ${{ inputs.version_code }}
+      KEY_B64: ${{ secrets.RIVO_CORRECT_KEYSTORE_BASE64 }}
+      SIGN_PASS: ${{ secrets.RIVO_CORRECT_KEY_PASSWORD }}
+      EXPECTED_SHA1: 'E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Retrieve exactly the audited unsigned AAB
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$STAGING_TAG" =~ ^novagrid-unsigned-[0-9]+$ ]]
+          [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$VERSION_CODE" =~ ^[0-9]{1,10}$ ]]
+          test "$VERSION_CODE" -gt 2000012
+          mkdir -p source signed
+          gh release download "$STAGING_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'NovaGrid-Cosmic-Play-UNSIGNED.aab' --dir source
+          test -s source/NovaGrid-Cosmic-Play-UNSIGNED.aab
+          echo "$EXPECTED_SHA256  source/NovaGrid-Cosmic-Play-UNSIGNED.aab" | sha256sum --check
+          unzip -t source/NovaGrid-Cosmic-Play-UNSIGNED.aab | tail -n 1
+          unzip -Z -1 source/NovaGrid-Cosmic-Play-UNSIGNED.aab | grep -Fx 'base/manifest/AndroidManifest.xml'
+          if unzip -Z -1 source/NovaGrid-Cosmic-Play-UNSIGNED.aab | grep -Eq '^META-INF/[^/]+\.(RSA|DSA|EC)$'; then
+            echo '::error::Input is already signed and must not be re-signed'; exit 1
+          fi
+      - name: Check official package, live AdMob application ID, API 36 and versionCode
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --retry 3 -fLsS -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar
+          java -jar "$RUNNER_TEMP/bundletool.jar" validate --bundle source/NovaGrid-Cosmic-Play-UNSIGNED.aab
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle source/NovaGrid-Cosmic-Play-UNSIGNED.aab > "$RUNNER_TEMP/manifest.xml"
+          grep -Fq 'package="com.novagrid.cosmicpuzzle"' "$RUNNER_TEMP/manifest.xml"
+          grep -Fq 'targetSdkVersion="36"' "$RUNNER_TEMP/manifest.xml"
+          grep -Fq 'ca-app-pub-7945572016731367~1688423435' "$RUNNER_TEMP/manifest.xml"
+          grep -Fq "versionCode=\"$VERSION_CODE\"" "$RUNNER_TEMP/manifest.xml"
+          if grep -Fq 'android:debuggable="true"' "$RUNNER_TEMP/manifest.xml"; then exit 1; fi
+      - name: Restore the established RibhLab original signing key, verify certificate, and sign
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$KEY_B64" && test -n "$SIGN_PASS"
+          umask 077
+          key="$RUNNER_TEMP/novagrid-signing.p12"
+          printf '%s' "$KEY_B64" | base64 --decode > "$key"
+          test -s "$key"
+          actual=$(keytool -list -v -storetype PKCS12 -keystore "$key" -storepass:env SIGN_PASS -alias key0 | awk '$1=="SHA1:" {print $2;exit}')
+          test "$actual" = "$EXPECTED_SHA1" || { echo '::error::Original signing certificate mismatch'; exit 1; }
+          signed="signed/NovaGrid-Cosmic-Play-v${VERSION_CODE}-SIGNED.aab"
+          jarsigner -keystore "$key" -storetype PKCS12 -storepass:env SIGN_PASS -keypass:env SIGN_PASS -sigalg SHA256withRSA -digestalg SHA-256 -signedjar "$signed" source/NovaGrid-Cosmic-Play-UNSIGNED.aab key0
+          jarsigner -verify "$signed" > "$RUNNER_TEMP/sigverify.txt" 2>&1
+          grep -Fq 'jar verified' "$RUNNER_TEMP/sigverify.txt"
+          keytool -printcert -jarfile "$signed" | grep -Fq "SHA1: $EXPECTED_SHA1"
+          java -jar "$RUNNER_TEMP/bundletool.jar" validate --bundle "$signed"
+          (cd signed && sha256sum *.aab > SHA256SUMS.txt)
+          echo "NOVAGRID_CENTRAL_SIGNED_AAB=$signed" >> "$GITHUB_STEP_SUMMARY"
+          echo 'NOTE: Google Play must separately validate that this certificate is registered for NovaGrid before any release becomes active.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NovaGrid-verified-original-central-key-signed
+          path: signed/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Preserve the signed binary in a GitHub prerelease for audited publisher handoff
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "novagrid-v${VERSION_CODE}-original-key-signed" signed/* --repo "$GITHUB_REPOSITORY" --prerelease --title "NovaGrid ${VERSION_CODE} signed candidate" --notes "Exact vetted NovaGrid production AAB signed with original central key. Play upload certificate still requires Play validation."
+      - name: Remove temporary private key
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/novagrid-signing.p12"
