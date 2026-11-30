@@ -55,14 +55,14 @@ exact(engine,'    private fun startHeartbeat(peer:Peer,g:Long){',
                 when{
                     age>32_000L->0
                     age>18_000L->1
-                    p.rttMs==null->2
+                    p.rttMs==null->-1
                     p.rttMs!!<90L->4
                     p.rttMs!!<200L->3
                     p.rttMs!!<450L->2
                     else->1
                 }
             }
-            val level=grades.minOrNull()
+            val level=if(grades.any{it<0})null else grades.minOrNull()
             val delay=links.mapNotNull{it.rttMs}.maxOrNull()
             val old=stateMutable.value
             if(old.linkQuality!=level||old.linkDelayMs!=delay)
