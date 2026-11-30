@@ -1,0 +1,93 @@
+name: NovaGrid 2000026 - sign with its own encrypted upload keystore
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: novagrid-2000026-own-upload-key
+  cancel-in-progress: false
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      KEY_B64: ${{ secrets.NOVAGRID_UPLOAD_KEYSTORE_BASE64 }}
+      KEY_STORE_PASSWORD: ${{ secrets.NOVAGRID_UPLOAD_KEYSTORE_PASSWORD }}
+      EXPECTED_KEYSTORE_SHA256: e68c5e09164ac5a1d2dfbe382f753091644f244e7052a8d6a7012bbb466b75be
+      EXPECTED_UNSIGNED_SHA256: 1d9c5bcb4de78cbe9d38bfadeea4331a785242436de6fbadf2f3baa21db0e1a2
+      SOURCE_TAG: novagrid-transfer-aab-2000026-verified
+      SIGNED_TAG: novagrid-v2000026-own-upload-key-signed
+      AAB_NAME: NovaGrid-Cosmic-Play-2000026-NovaGrid-Original-SIGNED.aab
+    steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Validate dedicated encrypted NovaGrid key is configured
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${KEY_B64:-}" || { echo '::error::Missing NOVAGRID_UPLOAD_KEYSTORE_BASE64'; exit 2; }
+          test -n "${KEY_STORE_PASSWORD:-}" || { echo '::error::Missing NOVAGRID_UPLOAD_KEYSTORE_PASSWORD'; exit 2; }
+      - name: Download exact verified NovaGrid unsigned AAB
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p staging signed
+          curl --fail --location --retry 4 --retry-all-errors --connect-timeout 30 --max-time 600 --silent --show-error "https://github.com/univcours/app/releases/download/$SOURCE_TAG/NovaGrid-Cosmic-Play-UNSIGNED.aab" -o staging/NovaGrid-Cosmic-Play-UNSIGNED.aab
+          echo "$EXPECTED_UNSIGNED_SHA256  staging/NovaGrid-Cosmic-Play-UNSIGNED.aab" | sha256sum -c
+          unzip -t staging/NovaGrid-Cosmic-Play-UNSIGNED.aab | tail -1
+      - name: Verify bundle format, exact app ID, version and real AdMob ID
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --silent --show-error -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar
+          java -jar "$RUNNER_TEMP/bundletool.jar" validate --bundle staging/NovaGrid-Cosmic-Play-UNSIGNED.aab
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle staging/NovaGrid-Cosmic-Play-UNSIGNED.aab > "$RUNNER_TEMP/manifest.xml"
+          grep -Fq 'package="com.novagrid.cosmicpuzzle"' "$RUNNER_TEMP/manifest.xml"
+          grep -Fq 'versionCode="2000026"' "$RUNNER_TEMP/manifest.xml"
+          grep -Fq 'targetSdkVersion="36"' "$RUNNER_TEMP/manifest.xml"
+          grep -Fq 'ca-app-pub-7945572016731367~1688423435' "$RUNNER_TEMP/manifest.xml"
+          ! grep -Fq 'android:debuggable="true"' "$RUNNER_TEMP/manifest.xml"
+      - name: Decode verified user-supplied keystore and sign with its one private-key alias
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          keyfile="$RUNNER_TEMP/novagrid-original-upload.p12"
+          printf '%s' "$KEY_B64" | base64 --decode > "$keyfile"
+          echo "$EXPECTED_KEYSTORE_SHA256  $keyfile" | sha256sum -c
+          keytool -list -v -storetype PKCS12 -keystore "$keyfile" -storepass:env KEY_STORE_PASSWORD > "$RUNNER_TEMP/key-metadata.txt" || { echo '::error::Supplied NovaGrid keystore password rejected'; exit 2; }
+          mapfile -t aliases < <(sed -n 's/^Alias name: //p' "$RUNNER_TEMP/key-metadata.txt")
+          if [ "${#aliases[@]}" -ne 1 ]; then echo "::error::Expected exactly one signing alias in NovaGrid keystore"; exit 2; fi
+          alias="${aliases[0]}"
+          keytool -list -v -storetype PKCS12 -keystore "$keyfile" -storepass:env KEY_STORE_PASSWORD -alias "$alias" | grep -Fq 'PrivateKeyEntry'
+          echo 'NovaGrid private-key entry verified; alias present but not disclosed'
+          output="signed/$AAB_NAME"
+          jarsigner -keystore "$keyfile" -storetype PKCS12 -storepass:env KEY_STORE_PASSWORD -keypass:env KEY_STORE_PASSWORD -digestalg SHA-256 -signedjar "$output" staging/NovaGrid-Cosmic-Play-UNSIGNED.aab "$alias"
+          jarsigner -verify "$output" > "$RUNNER_TEMP/jar-verification.log" 2>&1
+          grep -Fq 'jar verified' "$RUNNER_TEMP/jar-verification.log"
+          java -jar "$RUNNER_TEMP/bundletool.jar" validate --bundle "$output"
+          keytool -printcert -jarfile "$output" | grep -E 'SHA1:|SHA256:' >> "$GITHUB_STEP_SUMMARY"
+          echo 'NOVAGRID_ORIGINAL_KEY_SIGNED=VERIFIED' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Upload certificate MUST match Google Play Console for NovaGrid; the Play publisher is a separate step.' >> "$GITHUB_STEP_SUMMARY"
+          (cd signed && sha256sum *.aab > SHA256SUMS.txt)
+      - name: Publish verified signed candidate to GitHub Release
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$SIGNED_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo '::error::Signed release tag already exists; refusing to overwrite'; exit 1
+          fi
+          gh release create "$SIGNED_TAG" signed/* --repo "$GITHUB_REPOSITORY" --prerelease --title 'NovaGrid 2000026 - original NovaGrid key signed AAB' --notes 'Signed with owner-supplied NovaGrid PKCS#12 keystore (SHA256 e68c5e09164ac5a1d2dfbe382f753091644f244e7052a8d6a7012bbb466b75be). Original verified unsigned SHA256 1d9c5bcb4de78cbe9d38bfadeea4331a785242436de6fbadf2f3baa21db0e1a2. Production is a separate Google Play publisher workflow.'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NovaGrid-2000026-original-NovaGrid-key-signed
+          path: signed/
+          retention-days: 14
+          if-no-files-found: error
+      - name: Always remove keystore and metadata from runner
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/novagrid-original-upload.p12" "$RUNNER_TEMP/key-metadata.txt" "$RUNNER_TEMP/jar-verification.log"
