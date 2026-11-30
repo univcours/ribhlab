@@ -36,6 +36,7 @@ jobs:
           APK=incoming/RivoSticker-1.0.7-UNSIGNED.apk
           test -s "$APK"
           printf '%s  %s\n' "$STAGING_SHA256" "$APK" | sha256sum --check
+          sed -i 's/\r$//' incoming/SOURCE-IDENTITY.txt
           grep -Fx "SOURCE_BUILD_COMMIT=$SOURCE_SHA" incoming/SOURCE-IDENTITY.txt
           grep -Fx "UNSIGNED_APK_SHA256=$STAGING_SHA256" incoming/SOURCE-IDENTITY.txt
           grep -Fx 'PACKAGE=com.ribhlab.rivosticker' incoming/SOURCE-IDENTITY.txt
