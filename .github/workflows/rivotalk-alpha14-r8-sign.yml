@@ -1,0 +1,195 @@
+name: RivoTalk alpha14 Play DEX R8 and Fragment SDK fix — verified signing
+on:
+  pull_request:
+    branches: [main]
+    paths: ['ci/rivotalk-alpha14-r8-fragment.py', '.github/workflows/rivotalk-alpha14-r8-sign.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    if: github.head_ref == 'build/rivotalk-alpha12-wifi-20261130'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore and verify isolated RivoTalk project
+        run: |
+          base64 -d ci/rivotalk-alpha02-source.zip.b64 > "$RUNNER_TEMP/rivotalk.zip"
+          echo "3a045cfea773c29cf413d9d49baac30ee41836281631e44543badac87a2603db  $RUNNER_TEMP/rivotalk.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/rivotalk.zip" -d "$RUNNER_TEMP"
+          test -f "$RUNNER_TEMP/RivoTalk/app/build.gradle.kts"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install SDK
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" 'platforms;android-36' 'build-tools;36.0.0'
+          python3 ci/rivotalk-ads-patch.py "$RUNNER_TEMP/RivoTalk"
+          python3 ci/rivotalk-alpha04-policy.py "$RUNNER_TEMP/RivoTalk"
+          python3 ci/rivotalk-alpha05-audio.py "$RUNNER_TEMP/RivoTalk"
+          python3 ci/rivotalk-alpha06-radio.py "$RUNNER_TEMP/RivoTalk"
+          cp ci/RivoAds.kt "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoAds.kt"
+          python3 ci/rivotalk-alpha07-hardware.py "$RUNNER_TEMP/RivoTalk"
+          python3 ci/rivotalk-alpha08-ads.py "$RUNNER_TEMP/RivoTalk"
+          python3 ci/rivotalk-alpha09-reconnect.py "$RUNNER_TEMP/RivoTalk"
+          python3 ci/rivotalk-alpha10-output.py "$RUNNER_TEMP/RivoTalk"
+          python3 ci/rivotalk-alpha11-linkquality.py "$RUNNER_TEMP/RivoTalk"
+          python3 ci/rivotalk-alpha12-switch.py "$RUNNER_TEMP/RivoTalk"
+          python3 ci/rivotalk-alpha13-help.py "$RUNNER_TEMP/RivoTalk"
+          python3 ci/rivotalk-alpha14-r8-fragment.py "$RUNNER_TEMP/RivoTalk"
+          sed -i '/^dependencies {/a\    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")' "$RUNNER_TEMP/RivoTalk/app/build.gradle.kts"
+          cat "$RUNNER_TEMP/RivoTalk/app/build.gradle.kts"
+          grep -F 'RivoBanner(ads)' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/MainActivity.kt"
+          grep -F 'ads.onSessionFinished' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/MainActivity.kt"
+          grep -F 'ca-app-pub-7945572016731367~4681891048' "$RUNNER_TEMP/RivoTalk/app/src/main/AndroidManifest.xml"
+          ! grep -q 'FOREGROUND_SERVICE_MICROPHONE' "$RUNNER_TEMP/RivoTalk/app/src/main/AndroidManifest.xml"
+          grep -F 'privacy_policy_link' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/MainActivity.kt"
+          grep -F 'USAGE_MEDIA' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/AudioEngine.kt"
+          grep -F 'test_speaker' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/MainActivity.kt"
+          grep -F 'RivoScreen6' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/MainActivity.kt"
+          grep -F 'Wire.AUDIT' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/TalkEngine.kt"
+          grep -F 'else "ca-app-pub-7945572016731367/2047988844"' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoAds.kt"
+          grep -F 'RivoAdDock7(ads)' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoRadioScreen.kt"
+          grep -F 'if(canFit && ads.ready)' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoAdDock.kt"
+          grep -F 'RivoHardwareFace7(' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoRadioScreen.kt"
+      - name: Verify reconnect security and Bluetooth heartbeats retained in alpha13
+        run: |
+          grep -F 'versionCode = 14' "$RUNNER_TEMP/RivoTalk/app/build.gradle.kts"
+          grep -F 'bt-peer-identity:' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/TalkEngine.kt"
+          grep -F 'Wire.PONG->upstream?' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/TalkEngine.kt"
+          grep -F 'private fun startHeartbeat' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/TalkEngine.kt"
+      - name: Verify audio output routes
+        run: |
+          grep -F 'versionCode = 14' "$RUNNER_TEMP/RivoTalk/app/build.gradle.kts"
+          grep -F 'AudioDeviceInfo.TYPE_BUILTIN_EARPIECE' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/AudioEngine.kt"
+          grep -F 'AudioDeviceInfo.TYPE_BUILTIN_SPEAKER' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/AudioEngine.kt"
+          grep -F 'engine.setAudioOutput(audioOutput)' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoRadioScreen.kt"
+      - name: Verify real link-quality meter, responsiveness and weak-link status
+        run: |
+          grep -F 'versionCode = 14' "$RUNNER_TEMP/RivoTalk/app/build.gradle.kts"
+          grep -F 'recordPong(it,f.payload' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/TalkEngine.kt"
+          grep -F 'startHostProbes(g)' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/TalkEngine.kt"
+          grep -F 'LinkMeter11(signalQuality,active)' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoRadioHardware.kt"
+          grep -F 'signalQuality=s.linkQuality' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoRadioScreen.kt"
+      - name: Verify P2P required permissions and authenticated automatic fallback
+        run: |
+          grep -F 'android.permission.NEARBY_WIFI_DEVICES' "$RUNNER_TEMP/RivoTalk/app/src/main/AndroidManifest.xml"
+          grep -F 'trusted-wifi-fingerprint:' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/TalkEngine.kt"
+          grep -F 'private fun switchToWifi' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/TalkEngine.kt"
+          grep -F 'WifiP2pDnsSdServiceInfo.newInstance' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoWifiDirect.kt"
+          grep -F 'versionCode = 14' "$RUNNER_TEMP/RivoTalk/app/build.gradle.kts"
+      - name: Verify real ad units and diagnostics retained in alpha13
+        run: |
+          grep -F 'versionCode = 14' "$RUNNER_TEMP/RivoTalk/app/build.gradle.kts"
+          grep -F 'initializeFromSavedConsent()' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/MainActivity.kt"
+          grep -F 'LaunchedEffect(view,attempts)' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoAdDock.kt"
+          grep -F 'onAdFailedToLoad' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoAdDock.kt"
+          grep -F 'ca-app-pub-7945572016731367/2047988844' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoAds.kt"
+      - name: Verify built-in help UI, language completeness and no altered radio behavior
+        run: |
+          set -euo pipefail
+          test -s "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoHelpSheet13.kt"
+          grep -F 'RivoHelpSheet13()' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoRadioScreen.kt"
+          grep -F 'onHelp={sheet="help"}' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoRadioScreen.kt"
+          grep -F 'Icons.Rounded.HelpOutline' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoRadioHardware.kt"
+          python3 - "$RUNNER_TEMP/RivoTalk/app/src/main/res" <<'PY'
+          import sys,xml.etree.ElementTree as ET
+          from pathlib import Path
+          base=Path(sys.argv[1])
+          keys={'help13_title','help13_intro','help13_permissions_title','help13_permissions_body',
+            'help13_host_title','help13_host_body','help13_join_title','help13_join_body',
+            'help13_verify_title','help13_verify_body','help13_ptt_title','help13_ptt_body',
+            'help13_audio_title','help13_audio_body','help13_wifi_title','help13_wifi_body',
+            'help13_troubleshoot_title','help13_troubleshoot_body','help13_privacy_title',
+            'help13_privacy_body'}
+          for lang in ('values','values-fr','values-ar'):
+            root=ET.parse(base/lang/'strings.xml').getroot()
+            found={n.attrib.get('name') for n in root.findall('string')}
+            assert keys <= found,(lang,sorted(keys-found))
+          print('RIVOTALK_HELP_3_LANGUAGES_COMPLETE')
+          PY
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+      - name: Compile and test isolated Android project
+        run: |
+          cd "$RUNNER_TEMP/RivoTalk"
+          gradle --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleRelease :app:bundleRelease
+      - name: Strictly verify R8 mapping, optimized release and AndroidX Fragment resolved version
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/RivoTalk/app"
+          test -s "$APP/build/outputs/mapping/release/mapping.txt"
+          test -s "$APP/build/outputs/bundle/release/app-release.aab"
+          grep -F 'isMinifyEnabled = true' "$APP/build.gradle.kts"
+          grep -F 'isShrinkResources = true' "$APP/build.gradle.kts"
+          grep -F 'proguard-android-optimize.txt' "$APP/build.gradle.kts"
+          grep -F 'implementation("androidx.fragment:fragment:1.9.1")' "$APP/build.gradle.kts"
+          if grep -E -- '^-dont(obfuscate|optimize|shrink)' "$APP/proguard-rules.pro"; then
+            echo 'Unsafe optimization disabling keep rule'
+            exit 1
+          fi
+          cd "$RUNNER_TEMP/RivoTalk"
+          gradle --no-daemon :app:dependencies --configuration releaseRuntimeClasspath > "$RUNNER_TEMP/rivotalk-runtime-deps.txt"
+          grep -E 'androidx\.fragment:fragment:1\.9\.1' "$RUNNER_TEMP/rivotalk-runtime-deps.txt"
+          test "$(wc -c < "$APP/build/outputs/mapping/release/mapping.txt")" -gt 2000
+          echo "RIVOTALK_ALPHA14_R8_MAPPING_GENERATED=TRUE"
+          echo "RIVOTALK_ALPHA14_ANDROIDX_FRAGMENT_1_9_1_CONFIRMED=TRUE"
+      - name: Stage unsigned APK and AAB
+        run: |
+          mkdir -p rivotalk-staging
+          cp "$RUNNER_TEMP/RivoTalk/app/build/outputs/apk/release/app-release-unsigned.apk" rivotalk-staging/
+          cp "$RUNNER_TEMP/RivoTalk/app/build/outputs/bundle/release/app-release.aab" rivotalk-staging/
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging rivotalk-staging/app-release-unsigned.apk | grep -F "name='com.ribhlab.rivotalk' versionCode='14' versionName='0.1.0-alpha14'"
+      - name: Sign only if authorized RivoScan original key is available
+        env:
+          KEY_B64: ${{ secrets.RIVO_CORRECT_KEYSTORE_BASE64 }}
+          SIGN_PASS: ${{ secrets.RIVO_CORRECT_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KEY_B64" && test -n "$SIGN_PASS"
+          umask 077
+          KEY="$RUNNER_TEMP/rivotalk-original.p12"
+          trap 'rm -f "$KEY"' EXIT
+          printf '%s' "$KEY_B64" | base64 -d > "$KEY"
+          keytool -list -v -alias key0 -storetype PKCS12 -keystore "$KEY" -storepass:env SIGN_PASS | grep -F 'SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
+          mkdir -p signed
+          SIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$SIGNER" sign --ks "$KEY" --ks-type PKCS12 --ks-key-alias key0 --ks-pass env:SIGN_PASS --key-pass env:SIGN_PASS --out signed/RivoTalk-0.1.0-alpha14-RivoScan-SIGNED.apk rivotalk-staging/app-release-unsigned.apk
+          "$SIGNER" verify --print-certs signed/*.apk | grep -Fi 'e9b3e2779575ba08a91372fc3885eba01dd3e73e'
+          jarsigner -keystore "$KEY" -storetype PKCS12 -storepass:env SIGN_PASS -keypass:env SIGN_PASS -signedjar signed/RivoTalk-0.1.0-alpha14-RivoScan-SIGNED.aab rivotalk-staging/app-release.aab key0
+          jarsigner -verify signed/*.aab
+          keytool -printcert -jarfile signed/*.aab | grep -F 'SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
+          (cd signed && sha256sum *.apk *.aab > SHA256SUMS.txt)
+      - name: Upload verified signed alpha14 R8 APK and AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: RivoTalk-alpha14-R8-Fragment-APK-AAB-SIGNED
+          path: |
+            signed/RivoTalk-0.1.0-alpha14-RivoScan-SIGNED.apk
+            signed/RivoTalk-0.1.0-alpha14-RivoScan-SIGNED.aab
+            signed/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Create immutable alpha14 signed test prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          TAG=rivotalk-alpha14-r8-fragment-signed
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'A signed alpha13 Help release already exists. Refusing to overwrite.'
+            exit 1
+          fi
+          gh release create "$TAG" signed/*.apk signed/*.aab signed/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --prerelease \
+            --title 'RivoTalk alpha14 - R8 DEX optimized and Fragment 1.9.1' \
+            --notes 'Verified signed APK/AAB for RivoTalk alpha14 with R8 code obfuscation and AndroidX Fragment 1.9.1. No Play submission is made by this build. Prior Play version remains untouched.'
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
