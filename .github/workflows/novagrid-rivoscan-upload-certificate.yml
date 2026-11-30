@@ -1,0 +1,54 @@
+name: NovaGrid - prepare public RivoScan upload certificate for Play key reset
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/novagrid-rivoscan-upload-certificate.yml'
+permissions:
+  contents: write
+concurrency:
+  group: novagrid-rivoscan-upload-certificate
+  cancel-in-progress: false
+jobs:
+  certificate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: novagrid-v2000026-rivoscan-original-signed
+      AAB_NAME: NovaGrid-Cosmic-Play-2000026-RivoScan-SIGNED.aab
+      CERT_NAME: NovaGrid-RivoScan-Upload-Certificate.pem
+      EXPECTED_SHA1: 'E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
+    steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Extract public cert ONLY from verified signed AAB
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p source cert
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$AAB_NAME" --dir source
+          jarsigner -verify "source/$AAB_NAME" | grep -F 'jar verified'
+          keytool -printcert -rfc -jarfile "source/$AAB_NAME" > "$RUNNER_TEMP/certificate-dump.txt"
+          awk '/-----BEGIN CERTIFICATE-----/{p=1}p{print}/-----END CERTIFICATE-----/{exit}' "$RUNNER_TEMP/certificate-dump.txt" > "cert/$CERT_NAME"
+          grep -Fq -- '-----BEGIN CERTIFICATE-----' "cert/$CERT_NAME"
+          grep -Fq -- '-----END CERTIFICATE-----' "cert/$CERT_NAME"
+          actual=$(openssl x509 -in "cert/$CERT_NAME" -noout -fingerprint -sha1 | sed -E 's/^[^=]*=//')
+          test "$actual" = "$EXPECTED_SHA1" || { echo '::error::Uploaded certificate fingerprint mismatch'; exit 1; }
+          echo "PUBLIC_UPLOAD_CERTIFICATE_SHA1=$actual" >> "$GITHUB_STEP_SUMMARY"
+          echo 'This PEM contains the PUBLIC certificate only; no private key is exported.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Attach public PEM to existing signed GitHub release
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" "cert/$CERT_NAME" --repo "$GITHUB_REPOSITORY"
+          echo "PUBLIC_CERTIFICATE_ATTACHED=TRUE" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NovaGrid-RivoScan-public-upload-certificate
+          path: cert/
+          retention-days: 14
+          if-no-files-found: error
