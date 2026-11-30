@@ -1,0 +1,27 @@
+name: RivoTalk Bluetooth source audit
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/rivotalk-bt-source-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.head_ref == 'build/rivotalk-alpha02-original-sign-20261126'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract and inspect existing Bluetooth implementation
+        run: |
+          set -euo pipefail
+          base64 -d ci/rivotalk-alpha02-source.zip.b64 > /tmp/rivotalk.zip
+          echo '3a045cfea773c29cf413d9d49baac30ee41836281631e44543badac87a2603db  /tmp/rivotalk.zip' | sha256sum -c
+          unzip -q /tmp/rivotalk.zip -d /tmp
+          find /tmp/RivoTalk/app/src/main -type f | sort
+          for f in /tmp/RivoTalk/app/src/main/AndroidManifest.xml /tmp/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/*.kt; do
+            case "$f" in *Crypto*) continue;; esac
+            echo "### BEGIN $f"
+            cat "$f"
+            echo "### END $f"
+          done
