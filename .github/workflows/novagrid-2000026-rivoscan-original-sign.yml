@@ -35,7 +35,9 @@ jobs:
           set -euo pipefail
           test -n "${KEY_B64:-}" && test -n "${SIGN_PASS:-}" || { echo '::error::Missing central original RivoScan signing secret'; exit 2; }
           mkdir -p source signed
-          gh release download "$SOURCE_TAG" --repo univcours/app --pattern 'NovaGrid-Cosmic-Play-UNSIGNED.aab' --dir source
+          curl --fail --location --retry 4 --retry-all-errors --connect-timeout 30 --max-time 600 --silent --show-error \
+            "https://github.com/univcours/app/releases/download/$SOURCE_TAG/NovaGrid-Cosmic-Play-UNSIGNED.aab" \
+            -o source/NovaGrid-Cosmic-Play-UNSIGNED.aab
           test -s source/NovaGrid-Cosmic-Play-UNSIGNED.aab
           echo "$EXPECTED_UNSIGNED_SHA256  source/NovaGrid-Cosmic-Play-UNSIGNED.aab" | sha256sum -c
           unzip -t source/NovaGrid-Cosmic-Play-UNSIGNED.aab | tail -1
