@@ -73,12 +73,14 @@ jobs:
           print("NovaGrid secret decoded and SHA256 verified")
           PY
           KEY_STORE_PASSWORD="$(python3 - <<'PY'
-          import base64, os, sys
+          import base64, os, re, sys
+          secret=os.environ.get("KEY_STORE_PASSWORD_B64", "")
+          clean="".join(secret.split()).lstrip("\ufeff")
+          print("NovaGrid password secret format check: ASCII=" + str(clean.isascii()) + ", Base64Chars=" + str(bool(re.fullmatch(r"[A-Za-z0-9+/]*={0,2}",clean))) + ", multipleOf4=" + str(len(clean)%4==0), file=sys.stderr)
           try:
-              secret=os.environ["KEY_STORE_PASSWORD_B64"]
-              value=base64.b64decode(secret, validate=True).decode("utf-8")
+              value=base64.b64decode(clean, validate=True).decode("utf-8")
           except Exception:
-              raise SystemExit("::error::NovaGrid password encoding secret invalid; rerun updated Windows setup script")
+              raise SystemExit("::error::NovaGrid password encoding secret invalid; re-run updated Windows setup without sharing credentials")
           if not value:
               raise SystemExit("::error::Empty decoded NovaGrid password")
           sys.stdout.write(value)
