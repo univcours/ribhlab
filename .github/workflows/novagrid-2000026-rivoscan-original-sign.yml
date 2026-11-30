@@ -35,7 +35,14 @@ jobs:
           set -euo pipefail
           test -n "${KEY_B64:-}" && test -n "${SIGN_PASS:-}" || { echo '::error::Missing central original RivoScan signing secret'; exit 2; }
           mkdir -p source signed
-          gh release download "$SOURCE_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'NovaGrid-Cosmic-Play-UNSIGNED.aab' --dir source
+          if gh release download "$SOURCE_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'NovaGrid-Cosmic-Play-UNSIGNED.aab' --dir source; then
+            echo 'Using exact verified AAB from central staging release'
+          else
+            echo 'Central upload unavailable; downloading exact same original AAB from public source release'
+            curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 240 --silent --show-error \
+              https://github.com/univcours/app/releases/download/novagrid-transfer-aab-2000026-verified/NovaGrid-Cosmic-Play-UNSIGNED.aab \
+              -o source/NovaGrid-Cosmic-Play-UNSIGNED.aab
+          fi
           test -s source/NovaGrid-Cosmic-Play-UNSIGNED.aab
           echo "$EXPECTED_UNSIGNED_SHA256  source/NovaGrid-Cosmic-Play-UNSIGNED.aab" | sha256sum -c
           unzip -t source/NovaGrid-Cosmic-Play-UNSIGNED.aab | tail -1
