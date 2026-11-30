@@ -56,8 +56,22 @@ jobs:
           set -euo pipefail
           umask 077
           keyfile="$RUNNER_TEMP/novagrid-original-upload.p12"
-          printf '%s' "$KEY_B64" | base64 --decode > "$keyfile"
-          echo "$EXPECTED_KEYSTORE_SHA256  $keyfile" | sha256sum -c
+          python3 - "$keyfile" <<'PY'
+          import base64, hashlib, os, re, sys
+          raw = os.environ.get("KEY_B64","")
+          cleaned = "".join(raw.split()).lstrip("\ufeff")
+          print("NovaGrid secret format diagnostics: chars=" + str(len(cleaned)) + " ascii=" + str(cleaned.isascii()) + " base64_charset=" + str(bool(re.fullmatch(r"[A-Za-z0-9+/]*={0,2}", cleaned))))
+          try:
+              data = base64.b64decode(cleaned, validate=True)
+          except Exception:
+              raise SystemExit("::error::NovaGrid secret cannot be decoded as Base64. Re-upload correct binary-to-Base64 secret; do not paste secrets in workflow logs.")
+          digest = hashlib.sha256(data).hexdigest()
+          if digest != os.environ["EXPECTED_KEYSTORE_SHA256"]:
+              raise SystemExit("::error::NovaGrid keystore SHA256 mismatch after Base64 decoding. Re-upload exact original key.")
+          with open(sys.argv[1], "wb") as output:
+              output.write(data)
+          print("NovaGrid secret decoded and SHA256 verified")
+          PY
           keytool -list -v -storetype PKCS12 -keystore "$keyfile" -storepass:env KEY_STORE_PASSWORD > "$RUNNER_TEMP/key-metadata.txt" || { echo '::error::Supplied NovaGrid keystore password rejected'; exit 2; }
           mapfile -t aliases < <(sed -n 's/^Alias name: //p' "$RUNNER_TEMP/key-metadata.txt")
           if [ "${#aliases[@]}" -ne 1 ]; then echo "::error::Expected exactly one signing alias in NovaGrid keystore"; exit 2; fi
