@@ -1,0 +1,47 @@
+name: RivoScan 0.45.96 - Genuine All Windows Screenshots
+on:
+  push:
+    branches:
+      - audit/rivoscan-04596-all-screens-20261130
+    paths:
+      - .github/workflows/rivoscan-04596-all-windows-capture.yml
+      - scripts/rivoscan-all-windows-04596.mjs
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture-webview:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.56.1-noble
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build exact v0.45.96 source
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+          npm install --no-save --no-audit --no-fund playwright@1.56.1
+      - name: Capture every navigation screen and Tools action
+        env:
+          RIVO_URL: http://127.0.0.1:4173
+          RIVO_SCREEN_OUT: /tmp/rivoscan-04596-screenshots
+        run: |
+          npm run preview -- --host 127.0.0.1 > /tmp/rivoscan-04596-preview.log 2>&1 &
+          for n in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          node scripts/rivoscan-all-windows-04596.mjs
+      - name: Save untouched screenshots and audit manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: RivoScan-04596-All-Real-WebView-Windows
+          path: |
+            /tmp/rivoscan-04596-screenshots/
+            /tmp/rivoscan-04596-preview.log
+          if-no-files-found: warn
+          retention-days: 30
