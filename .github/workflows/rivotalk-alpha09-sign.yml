@@ -49,7 +49,7 @@ jobs:
           grep -F 'Wire.AUDIT' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/TalkEngine.kt"
           grep -F 'else "ca-app-pub-7945572016731367/2047988844"' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoAds.kt"
           grep -F 'RivoAdDock7(ads)' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoRadioScreen.kt"
-          grep -F 'if(canFit&&ads.ready)' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoAdDock.kt"
+          grep -F 'if(canFit && ads.ready)' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoAdDock.kt"
           grep -F 'RivoHardwareFace7(' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoRadioScreen.kt"
       - name: Verify reconnect security and Bluetooth heartbeats in alpha09
         run: |
