@@ -1,0 +1,94 @@
+name: NovaGrid 2000026 - sign with verified original RivoScan upload key
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/novagrid-2000026-rivoscan-original-sign.yml'
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: novagrid-2000026-rivoscan-original-sign
+  cancel-in-progress: false
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      KEY_B64: ${{ secrets.RIVO_CORRECT_KEYSTORE_BASE64 }}
+      SIGN_PASS: ${{ secrets.RIVO_CORRECT_KEY_PASSWORD }}
+      EXPECTED_SHA1: 'E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
+      EXPECTED_UNSIGNED_SHA256: '1d9c5bcb4de78cbe9d38bfadeea4331a785242436de6fbadf2f3baa21db0e1a2'
+      SOURCE_TAG: novagrid-unsigned-2000026-46504716343
+      SIGNED_TAG: novagrid-v2000026-rivoscan-original-signed
+      SIGNED_NAME: NovaGrid-Cosmic-Play-2000026-RivoScan-SIGNED.aab
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Require existing original RivoScan key and audited NovaGrid source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${KEY_B64:-}" && test -n "${SIGN_PASS:-}" || { echo '::error::Missing central original RivoScan signing secret'; exit 2; }
+          mkdir -p source signed
+          gh release download "$SOURCE_TAG" --repo univcours/app --pattern 'NovaGrid-Cosmic-Play-UNSIGNED.aab' --dir source
+          test -s source/NovaGrid-Cosmic-Play-UNSIGNED.aab
+          echo "$EXPECTED_UNSIGNED_SHA256  source/NovaGrid-Cosmic-Play-UNSIGNED.aab" | sha256sum -c
+          unzip -t source/NovaGrid-Cosmic-Play-UNSIGNED.aab | tail -1
+          unzip -Z -1 source/NovaGrid-Cosmic-Play-UNSIGNED.aab | grep -Fx 'base/manifest/AndroidManifest.xml'
+      - name: Confirm exact package, version, target, live AdMob and no debug flag
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --silent --show-error -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar
+          java -jar "$RUNNER_TEMP/bundletool.jar" validate --bundle source/NovaGrid-Cosmic-Play-UNSIGNED.aab
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle source/NovaGrid-Cosmic-Play-UNSIGNED.aab > "$RUNNER_TEMP/manifest.xml"
+          cat "$RUNNER_TEMP/manifest.xml" | grep -E 'package=|versionCode=|targetSdkVersion=|ca-app-pub-' | head -20
+          grep -Fq 'com.novagrid.cosmicpuzzle' "$RUNNER_TEMP/manifest.xml"
+          grep -Fq '2000026' "$RUNNER_TEMP/manifest.xml"
+          grep -Fq 'targetSdkVersion="36"' "$RUNNER_TEMP/manifest.xml"
+          grep -Fq 'ca-app-pub-7945572016731367~1688423435' "$RUNNER_TEMP/manifest.xml"
+          if grep -Fq 'android:debuggable="true"' "$RUNNER_TEMP/manifest.xml"; then exit 1; fi
+      - name: Original central RivoScan certificate validation and AAB signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          keyfile="$RUNNER_TEMP/rivoscan-original-for-novagrid.p12"
+          printf '%s' "$KEY_B64" | base64 --decode > "$keyfile"
+          test -s "$keyfile"
+          info="$(keytool -list -v -storetype PKCS12 -keystore "$keyfile" -storepass:env SIGN_PASS -alias key0)"
+          actual="$(printf '%s\n' "$info" | awk '$1=="SHA1:" {print $2;exit}')"
+          if [ "$actual" != "$EXPECTED_SHA1" ]; then echo "::error::Wrong original RivoScan upload key SHA1"; exit 1; fi
+          output="signed/$SIGNED_NAME"
+          jarsigner -keystore "$keyfile" -storetype PKCS12 -storepass:env SIGN_PASS -keypass:env SIGN_PASS -sigalg SHA256withRSA -digestalg SHA-256 -signedjar "$output" source/NovaGrid-Cosmic-Play-UNSIGNED.aab key0
+          jarsigner -verify "$output" > "$RUNNER_TEMP/verified.txt" 2>&1
+          grep -Fq 'jar verified' "$RUNNER_TEMP/verified.txt"
+          keytool -printcert -jarfile "$output" | grep -F "SHA1: $EXPECTED_SHA1"
+          java -jar "$RUNNER_TEMP/bundletool.jar" validate --bundle "$output"
+          (cd signed && sha256sum *.aab > SHA256SUMS.txt)
+          echo 'NOVAGRID_ORIGINAL_RIVOSCAN_SIGNED=TRUE' >> "$GITHUB_STEP_SUMMARY"
+          echo "NovaGrid 2000026: original RivoScan upload SHA1 $EXPECTED_SHA1" >> "$GITHUB_STEP_SUMMARY"
+          echo 'The Google Play upload step separately checks whether Google accepts this certificate for NovaGrid.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish signed candidate binary (not a Play rollout)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$SIGNED_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Signed tag exists; refusing to overwrite existing candidate"; exit 1
+          fi
+          gh release create "$SIGNED_TAG" "signed/$SIGNED_NAME" signed/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --prerelease --title 'NovaGrid 2000026 RivoScan-original-key signed Play candidate' --notes 'Signed with verified central RivoScan upload key SHA1 E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E. Input source run 46504716343 SHA256 1d9c5bcb4de78cbe9d38bfadeea4331a785242436de6fbadf2f3baa21db0e1a2. Google Play may reject this key if registered NovaGrid upload certificate differs.'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NovaGrid-2000026-RivoScan-original-signed
+          path: signed/
+          retention-days: 14
+          if-no-files-found: error
+      - name: Destroy temporary key
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/rivoscan-original-for-novagrid.p12"
