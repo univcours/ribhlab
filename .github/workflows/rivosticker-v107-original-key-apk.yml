@@ -48,12 +48,14 @@ jobs:
           cd source
           curl --fail --location --retry 3 --output gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.13.0/gradle/wrapper/gradle-wrapper.jar
           echo '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  gradle/wrapper/gradle-wrapper.jar' | sha256sum --check
+          sed -i 's/\r$//' gradlew
           chmod +x gradlew
+          bash -n gradlew
       - name: Build exact pinned source in GitHub
         run: |
           set -euo pipefail
           cd source
-          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:bundleRelease
+          bash ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:bundleRelease
           cd ..
           cp source/app/build/outputs/apk/release/app-release-unsigned.apk incoming/RivoSticker-1.0.7-UNSIGNED.apk
           cp source/app/build/outputs/bundle/release/app-release.aab incoming/RivoSticker-1.0.7-UNSIGNED.aab
