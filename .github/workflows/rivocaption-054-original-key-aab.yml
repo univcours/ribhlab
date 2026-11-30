@@ -29,11 +29,16 @@ jobs:
           set -euo pipefail
           mkdir -p incoming signed
           gh release download rivocaption-v0.4.14-code28-unsigned-local-verified \
-            --repo univcours/ribhlab --pattern 'unsigned-aab.part-*' --dir incoming
+            --repo univcours/ribhlab --pattern 'unsigned-aab.part-???' --dir incoming
           gh release download rivocaption-v0.4.14-code28-unsigned-local-verified \
             --repo univcours/ribhlab --pattern 'SOURCE-IDENTITY-054.txt' --dir incoming
           FILE=incoming/RivoCaption-0.4.14-code28-UNSIGNED.aab
-          cat incoming/unsigned-aab.part-* > "$FILE"
+          : > "$FILE"
+          for i in $(seq 0 13); do
+            printf -v n '%03d' "$i"
+            test -s "incoming/unsigned-aab.part-$n"
+            cat "incoming/unsigned-aab.part-$n" >> "$FILE"
+          done
           test -s "$FILE"
           echo "$EXPECTED_UNSIGNED_SHA256  $FILE" | sha256sum --check
           # Windows produces CRLF in the text identity file; only normalize
