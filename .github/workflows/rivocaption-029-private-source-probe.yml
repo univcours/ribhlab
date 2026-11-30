@@ -1,0 +1,39 @@
+name: RivoCaption private source access - GitHub-only diagnostic
+on:
+  push:
+    branches:
+      - ci/rivocaption29-github-runner-check-20261130
+  pull_request:
+    branches:
+      - main
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PRIVATE_SOURCE_PAT: ${{ secrets.RIVOCAPTION_SOURCE_TOKEN }}
+    steps:
+      - name: Confirm GitHub hosted runner
+        run: echo 'GITHUB_HOSTED_RUNNER_STARTED=true'
+      - name: Check access to private RivoCaption without revealing credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$PRIVATE_SOURCE_PAT" ]; then
+            echo 'EXPLICIT_SOURCE_TOKEN_CONFIGURED=true'
+            if GH_TOKEN="$PRIVATE_SOURCE_PAT" gh api repos/univcours/RivoCaption --jq '.full_name' >/dev/null 2>&1; then
+              echo 'PRIVATE_SOURCE_ACCESS=OK'
+            else
+              echo 'PRIVATE_SOURCE_ACCESS=DENIED'
+              exit 1
+            fi
+          elif gh api repos/univcours/RivoCaption --jq '.full_name' >/dev/null 2>&1; then
+            echo 'PRIVATE_SOURCE_ACCESS=OK_USING_GITHUB_TOKEN'
+          else
+            echo 'PRIVATE_SOURCE_ACCESS=NOT_CONFIGURED'
+            echo 'The public GitHub runner is available but cannot clone private RivoCaption.'
+            exit 1
+          fi
