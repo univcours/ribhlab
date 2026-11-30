@@ -13,7 +13,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       KEY_B64: ${{ secrets.NOVAGRID_UPLOAD_KEYSTORE_BASE64 }}
-      KEY_STORE_PASSWORD: ${{ secrets.NOVAGRID_UPLOAD_KEYSTORE_PASSWORD }}
+      KEY_STORE_PASSWORD_B64: ${{ secrets.NOVAGRID_UPLOAD_KEYSTORE_PASSWORD_UTF8_BASE64 }}
       EXPECTED_KEYSTORE_SHA256: e68c5e09164ac5a1d2dfbe382f753091644f244e7052a8d6a7012bbb466b75be
       EXPECTED_UNSIGNED_SHA256: 1d9c5bcb4de78cbe9d38bfadeea4331a785242436de6fbadf2f3baa21db0e1a2
       SOURCE_TAG: novagrid-transfer-aab-2000026-verified
@@ -29,7 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           test -n "${KEY_B64:-}" || { echo '::error::Missing NOVAGRID_UPLOAD_KEYSTORE_BASE64'; exit 2; }
-          test -n "${KEY_STORE_PASSWORD:-}" || { echo '::error::Missing NOVAGRID_UPLOAD_KEYSTORE_PASSWORD'; exit 2; }
+          test -n "${KEY_STORE_PASSWORD_B64:-}" || { echo '::error::Missing NOVAGRID_UPLOAD_KEYSTORE_PASSWORD_UTF8_BASE64. Re-run the updated Windows setup script.'; exit 2; }
       - name: Download exact verified NovaGrid unsigned AAB
         shell: bash
         run: |
@@ -72,7 +72,21 @@ jobs:
               output.write(data)
           print("NovaGrid secret decoded and SHA256 verified")
           PY
-          keytool -list -v -storetype PKCS12 -keystore "$keyfile" -storepass:env KEY_STORE_PASSWORD > "$RUNNER_TEMP/key-metadata.txt" || { echo '::error::Supplied NovaGrid keystore password rejected'; exit 2; }
+          KEY_STORE_PASSWORD="$(python3 - <<'PY'
+          import base64, os, sys
+          try:
+              secret=os.environ["KEY_STORE_PASSWORD_B64"]
+              value=base64.b64decode(secret, validate=True).decode("utf-8")
+          except Exception:
+              raise SystemExit("::error::NovaGrid password encoding secret invalid; rerun updated Windows setup script")
+          if not value:
+              raise SystemExit("::error::Empty decoded NovaGrid password")
+          sys.stdout.write(value)
+          PY
+          )"
+          export KEY_STORE_PASSWORD
+          unset KEY_STORE_PASSWORD_B64
+          keytool -list -v -storetype PKCS12 -keystore "$keyfile" -storepass:env KEY_STORE_PASSWORD > "$RUNNER_TEMP/key-metadata.txt" || { echo '::error::NovaGrid password rejected by Java (check entered password and key format)'; exit 2; }
           mapfile -t aliases < <(sed -n 's/^Alias name: //p' "$RUNNER_TEMP/key-metadata.txt")
           if [ "${#aliases[@]}" -ne 1 ]; then echo "::error::Expected exactly one signing alias in NovaGrid keystore"; exit 2; fi
           alias="${aliases[0]}"
