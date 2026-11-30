@@ -1,5 +1,8 @@
 name: RivoSticker 1.0.7 - original key APK
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rivosticker-v107-original-key-apk.yml']
   workflow_dispatch:
     inputs:
       release_id:
@@ -25,9 +28,9 @@ jobs:
     timeout-minutes: 45
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_ID: ${{ inputs.release_id }}
-      AAB_SHA256: ${{ inputs.aab_sha256 }}
-      STAGING_SHA256: ${{ inputs.staging_sha256 }}
+      RELEASE_ID: ${{ inputs.release_id || '463813234' }}
+      AAB_SHA256: ${{ inputs.aab_sha256 || '13f86c5c498158dd7109a014e1b29db7b7d82af067999fc658a2ce86e34759a2' }}
+      STAGING_SHA256: ${{ inputs.staging_sha256 || '27597e01d0498a337c15e50a326f5e31894f5c6979eb37d9e1110e1b7869a340' }}
       SOURCE_SHA: 9ab40a2a27a723d3053781db40911c51323e4b73
       EXPECTED_SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E
     steps:
@@ -43,7 +46,12 @@ jobs:
           [[ "$STAGING_SHA256" =~ ^[0-9a-f]{64}$ ]]
           mkdir -p incoming
           [[ "$RELEASE_ID" =~ ^[0-9]+$ && "$AAB_SHA256" =~ ^[0-9a-f]{64}$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > "$RUNNER_TEMP/staging-release.json"
+          for i in $(seq 1 90); do
+            gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > "$RUNNER_TEMP/staging-release.json"
+            if jq -e '([.assets[] | select(.state=="uploaded") | .name] | contains(["RivoSticker-1.0.7-UNSIGNED.apk","RivoSticker-1.0.7-UNSIGNED.aab","SOURCE-IDENTITY.txt"]))' "$RUNNER_TEMP/staging-release.json" >/dev/null; then break; fi
+            if [ "$i" = 90 ]; then echo 'Staging assets upload incomplete'; exit 1; fi
+            sleep 10
+          done
           jq -e '.draft == true and .tag_name == "rivosticker-v1.0.7-unsigned-studio-9ab40a2"' "$RUNNER_TEMP/staging-release.json" >/dev/null
           for name in RivoSticker-1.0.7-UNSIGNED.apk RivoSticker-1.0.7-UNSIGNED.aab SOURCE-IDENTITY.txt; do
             asset="$(jq -er --arg n "$name" '.assets[] | select(.name == $n and .state == "uploaded") | .id' "$RUNNER_TEMP/staging-release.json")"
