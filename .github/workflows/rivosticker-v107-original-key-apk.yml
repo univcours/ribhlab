@@ -4,19 +4,6 @@ on:
     branches: [main]
     paths: ['.github/workflows/rivosticker-v107-original-key-apk.yml']
   workflow_dispatch:
-    inputs:
-      release_id:
-        required: true
-        type: string
-        description: Restricted draft staging release ID
-      aab_sha256:
-        required: true
-        type: string
-        description: Exact unsigned local AAB SHA256
-      staging_sha256:
-        required: true
-        type: string
-        description: Exact SHA256 from the verified local unsigned APK
 permissions:
   contents: write
 concurrency:
@@ -25,59 +12,61 @@ concurrency:
 jobs:
   signed-apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 65
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_ID: ${{ inputs.release_id || '463813234' }}
-      AAB_SHA256: ${{ inputs.aab_sha256 || '13f86c5c498158dd7109a014e1b29db7b7d82af067999fc658a2ce86e34759a2' }}
-      STAGING_SHA256: ${{ inputs.staging_sha256 || '27597e01d0498a337c15e50a326f5e31894f5c6979eb37d9e1110e1b7869a340' }}
       SOURCE_SHA: 9ab40a2a27a723d3053781db40911c51323e4b73
       EXPECTED_SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E
     steps:
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
-      - name: Install Android signing tools
+      - name: Fetch exact source archive from restricted draft
         run: |
           set -euo pipefail
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.0.0'
-      - name: Retrieve exact unsigned APK from restricted draft staging
-        run: |
-          set -euo pipefail
-          [[ "$STAGING_SHA256" =~ ^[0-9a-f]{64}$ ]]
-          mkdir -p incoming
-          [[ "$RELEASE_ID" =~ ^[0-9]+$ && "$AAB_SHA256" =~ ^[0-9a-f]{64}$ ]]
-          for i in $(seq 1 90); do
-            gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > "$RUNNER_TEMP/staging-release.json"
-            if jq -e '([.assets[] | select(.state=="uploaded") | .name] | contains(["RivoSticker-1.0.7-UNSIGNED.apk","RivoSticker-1.0.7-UNSIGNED.aab","SOURCE-IDENTITY.txt"]))' "$RUNNER_TEMP/staging-release.json" >/dev/null; then break; fi
-            if [ "$i" = 90 ]; then echo 'Staging assets upload incomplete'; exit 1; fi
+          mkdir -p incoming source
+          for i in $(seq 1 120); do
+            gh api "repos/$GITHUB_REPOSITORY/releases/463813234" > "$RUNNER_TEMP/staging.json"
+            if jq -e '.draft == true and any(.assets[]; .name=="RivoSticker-1.0.7-source-local.zip" and .state=="uploaded")' "$RUNNER_TEMP/staging.json" >/dev/null; then break; fi
+            if [ "$i" = 120 ]; then echo 'Exact source archive not uploaded'; exit 1; fi
             sleep 10
           done
-          jq -e '.draft == true and .tag_name == "rivosticker-v1.0.7-unsigned-studio-9ab40a2"' "$RUNNER_TEMP/staging-release.json" >/dev/null
-          for name in RivoSticker-1.0.7-UNSIGNED.apk RivoSticker-1.0.7-UNSIGNED.aab SOURCE-IDENTITY.txt; do
-            asset="$(jq -er --arg n "$name" '.assets[] | select(.name == $n and .state == "uploaded") | .id' "$RUNNER_TEMP/staging-release.json")"
-            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "incoming/$name"
-          done
-          printf '%s  %s\n' "$AAB_SHA256" incoming/RivoSticker-1.0.7-UNSIGNED.aab | sha256sum --check
-          unzip -tqq incoming/RivoSticker-1.0.7-UNSIGNED.aab
-          unzip -Z1 incoming/RivoSticker-1.0.7-UNSIGNED.aab > "$RUNNER_TEMP/aab-entries.txt"
-          if grep -E '^META-INF/[^/]+\.(RSA|DSA|EC)$' "$RUNNER_TEMP/aab-entries.txt"; then exit 1; fi
-          APK=incoming/RivoSticker-1.0.7-UNSIGNED.apk
-          test -s "$APK"
-          printf '%s  %s\n' "$STAGING_SHA256" "$APK" | sha256sum --check
-          sed -i 's/\r$//' incoming/SOURCE-IDENTITY.txt
-          grep -Fx "SOURCE_BUILD_COMMIT=$SOURCE_SHA" incoming/SOURCE-IDENTITY.txt
-          grep -Fx "UNSIGNED_APK_SHA256=$STAGING_SHA256" incoming/SOURCE-IDENTITY.txt
-          grep -Fx "UNSIGNED_AAB_SHA256=$AAB_SHA256" incoming/SOURCE-IDENTITY.txt
-          grep -Fx 'PACKAGE=com.ribhlab.rivosticker' incoming/SOURCE-IDENTITY.txt
-          grep -Fx 'VERSION_CODE=8' incoming/SOURCE-IDENTITY.txt
-          grep -Fx 'VERSION_NAME=1.0.7' incoming/SOURCE-IDENTITY.txt
+          asset="$(jq -er '.assets[] | select(.name=="RivoSticker-1.0.7-source-local.zip" and .state=="uploaded") | .id' "$RUNNER_TEMP/staging.json")"
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > incoming/source.zip
+          echo '1ba5c18b0d56e5df97a6da86714104937755d0f67a848ed7a81664fafca3017f  incoming/source.zip' | sha256sum --check
+          python3 - <<'PY'
+          import zipfile,os
+          with zipfile.ZipFile('incoming/source.zip') as z:
+              assert z.comment.decode().strip()==os.environ['SOURCE_SHA'], 'Source archive commit mismatch'
+              z.extractall('source')
+          PY
+          grep -F 'versionCode = 8' source/app/build.gradle.kts
+          grep -F 'versionName = "1.0.7"' source/app/build.gradle.kts
+      - name: Install SDK and restore verified Gradle wrapper
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+          cd source
+          curl --fail --location --retry 3 --output gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.13.0/gradle/wrapper/gradle-wrapper.jar
+          echo '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  gradle/wrapper/gradle-wrapper.jar' | sha256sum --check
+          chmod +x gradlew
+      - name: Build exact pinned source in GitHub
+        run: |
+          set -euo pipefail
+          cd source
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:bundleRelease
+          cd ..
+          cp source/app/build/outputs/apk/release/app-release-unsigned.apk incoming/RivoSticker-1.0.7-UNSIGNED.apk
+          cp source/app/build/outputs/bundle/release/app-release.aab incoming/RivoSticker-1.0.7-UNSIGNED.aab
           TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-          "$TOOLS/aapt" dump badging "$APK" > "$RUNNER_TEMP/badging.txt"
+          "$TOOLS/aapt" dump badging incoming/RivoSticker-1.0.7-UNSIGNED.apk > "$RUNNER_TEMP/badging.txt"
           grep -F "package: name='com.ribhlab.rivosticker' versionCode='8' versionName='1.0.7'" "$RUNNER_TEMP/badging.txt"
           ! grep -q application-debuggable "$RUNNER_TEMP/badging.txt"
-          if "$TOOLS/apksigner" verify "$APK" >/dev/null 2>&1; then
-            echo 'Reject unexpectedly signed input'; exit 1
-          fi
+          if "$TOOLS/apksigner" verify incoming/RivoSticker-1.0.7-UNSIGNED.apk >/dev/null 2>&1; then exit 1; fi
+          unzip -Z1 incoming/RivoSticker-1.0.7-UNSIGNED.aab > "$RUNNER_TEMP/aab-entries.txt"
+          if grep -E '^META-INF/[^/]+\.(RSA|DSA|EC)$' "$RUNNER_TEMP/aab-entries.txt"; then exit 1; fi
+          APK_SHA="$(sha256sum incoming/RivoSticker-1.0.7-UNSIGNED.apk | cut -d' ' -f1)"
+          AAB_SHA="$(sha256sum incoming/RivoSticker-1.0.7-UNSIGNED.aab | cut -d' ' -f1)"
+          printf '%s\n' 'PACKAGE=com.ribhlab.rivosticker' 'VERSION_CODE=8' 'VERSION_NAME=1.0.7' "SOURCE_BUILD_COMMIT=$SOURCE_SHA" "UNSIGNED_APK_SHA256=$APK_SHA" "UNSIGNED_AAB_SHA256=$AAB_SHA" > incoming/SOURCE-IDENTITY.txt
       - name: Sign and verify original certificate
         env:
           KEY_B64: ${{ secrets.RIVO_CORRECT_KEYSTORE_BASE64 }}
