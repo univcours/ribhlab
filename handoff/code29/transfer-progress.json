@@ -479,25 +479,25 @@
       "filename": "part-078.b64",
       "sha256": "34d673395408f5775004126cbb061291359db5f45eaa2c2a3bb0914eee9d996a",
       "length": 400000,
-      "blob_sha": null
+      "blob_sha": "30cc49d991a250e42af359481b1c04ef3656a3e1"
     },
     {
       "filename": "part-079.b64",
       "sha256": "c2854d1bb6d13d2b949188aeac2510feef6ff13028b832fc080eeeac6f7788d6",
       "length": 400000,
-      "blob_sha": null
+      "blob_sha": "208d90400d60854d2e42871e28150323d33c4bc3"
     },
     {
       "filename": "part-080.b64",
       "sha256": "92101727cf6281b6e410c30493e30438b3c0a266a8619a5be9dc3dde9a9b8117",
       "length": 400000,
-      "blob_sha": null
+      "blob_sha": "2deb9f410026589e5ac7f898237353b80d4bbbe7"
     },
     {
       "filename": "part-081.b64",
       "sha256": "55877a08a73cc86da4fd35fc7aebab7661597c42763b3856d337aa21d24041a9",
       "length": 400000,
-      "blob_sha": null
+      "blob_sha": "230b5718d62cc37ee27412f350a9501f0c607d8f"
     },
     {
       "filename": "part-082.b64",
