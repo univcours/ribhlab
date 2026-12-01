@@ -1,0 +1,22 @@
+name: RivoCaption code29 GitHub original-key binary bridge test
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/rivocaption-029-blob-bridge-test.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify GitHub Actions can retrieve an unreferenced binary Git object
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api repos/univcours/ribhlab/git/blobs/4160a0d54c5937c87b2a35629ce3c1a13ef28045 \
+            --jq .content | tr -d '\n' | base64 --decode > /tmp/rivo-bridge-probe
+          grep -Fx 'RivoCaption 0.4.15 GitHub-to-GitHub binary handoff smoke test' \
+            /tmp/rivo-bridge-probe
+          echo 'GITHUB_ONLY_AAB_BLOB_BRIDGE_VERIFIED=TRUE' >> "$GITHUB_STEP_SUMMARY"
