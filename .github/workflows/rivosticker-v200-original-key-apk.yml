@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 65
     env:
       GH_TOKEN: ${{ github.token }}
-      SOURCE_SHA: 8f4d8ddb18908053eaba8b278022a1b45920e2a4
+      SOURCE_SHA: b8f0cd18111768eff5663d3db349342df06ee406
       EXPECTED_SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E
     steps:
       - uses: actions/setup-java@v4
@@ -26,13 +26,13 @@ jobs:
           mkdir -p incoming source
           for i in $(seq 1 120); do
             gh api "repos/$GITHUB_REPOSITORY/releases/463813234" > "$RUNNER_TEMP/staging.json"
-            if jq -e '.draft == true and any(.assets[]; .name=="RivoSticker-2.0.0-source.zip" and .state=="uploaded")' "$RUNNER_TEMP/staging.json" >/dev/null; then break; fi
+            if jq -e '.draft == true and any(.assets[]; .name=="RivoSticker-2.0.0-lint-source.zip" and .state=="uploaded")' "$RUNNER_TEMP/staging.json" >/dev/null; then break; fi
             if [ "$i" = 120 ]; then echo 'Exact source archive not uploaded'; exit 1; fi
             sleep 10
           done
-          asset="$(jq -er '.assets[] | select(.name=="RivoSticker-2.0.0-source.zip" and .state=="uploaded") | .id' "$RUNNER_TEMP/staging.json")"
+          asset="$(jq -er '.assets[] | select(.name=="RivoSticker-2.0.0-lint-source.zip" and .state=="uploaded") | .id' "$RUNNER_TEMP/staging.json")"
           gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > incoming/source.zip
-          echo 'dc6257f8c84d2c92601c9981e3b97b0d9d0a990a12668e25515de6740538eb18  incoming/source.zip' | sha256sum --check
+          echo '6def264e918b75f0f7a3e05a8b7fa81d29cfe7da8355edb4893719c7a52c0fe2  incoming/source.zip' | sha256sum --check
           python3 - <<'PY'
           import zipfile,os
           with zipfile.ZipFile('incoming/source.zip') as z:
@@ -105,7 +105,7 @@ jobs:
           name: RivoSticker Studio 2.0.0 - original RivoScan signed
           prerelease: true
           body: |
-            RivoSticker Studio 2.0.0 (versionCode 9), exact source 8f4d8dd.
+            RivoSticker Studio 2.0.0 (versionCode 9), exact source b8f0cd1.
             Release APK signed with verified original RivoScan upload certificate. Google Play publication is separate.
           files: |
             signed/RivoSticker-2.0.0-RivoScan-SIGNED.apk
