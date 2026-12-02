@@ -1,0 +1,91 @@
+name: RivoSticker 2.0.3 code12 - original Play upload key signer
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_commit:
+        description: "40-character RivoSticker source SHA verified by QA"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+concurrency:
+  group: rivosticker-203-code12-original-key
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      KEY_B64: ${{ secrets.RIVO_CORRECT_KEYSTORE_BASE64 }}
+      KEY_PASS: ${{ secrets.RIVO_CORRECT_KEY_PASSWORD }}
+      SOURCE_SHA: ${{ inputs.source_commit }}
+      EXPECTED_CERT: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E
+      UNSIGNED_TAG: rivosticker-v2.0.3-code12-unsigned-verified
+      SIGNED_TAG: rivosticker-v2.0.3-code12-original-key-signed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Retrieve exact unsigned QA-approved release and verify SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          mkdir -p incoming signed
+          gh release download "$UNSIGNED_TAG" --repo "$GITHUB_REPOSITORY" --dir incoming
+          BUNDLE=incoming/RivoSticker-2.0.3-code12-UNSIGNED.aab
+          test -s "$BUNDLE"
+          (cd incoming && sha256sum --check SHA256SUMS.txt)
+          grep -Fx 'PACKAGE=com.ribhlab.rivosticker' incoming/SOURCE-IDENTITY.txt
+          grep -Fx 'VERSION_NAME=2.0.3' incoming/SOURCE-IDENTITY.txt
+          grep -Fx 'VERSION_CODE=12' incoming/SOURCE-IDENTITY.txt
+          grep -Fx "SOURCE_COMMIT=$SOURCE_SHA" incoming/SOURCE-IDENTITY.txt
+          grep -Fx 'REAL_ANDROID_QA=PASS' incoming/SOURCE-IDENTITY.txt
+          unzip -tqq "$BUNDLE"
+          unzip -Z1 "$BUNDLE" | grep -Fx 'base/manifest/AndroidManifest.xml'
+          if unzip -Z1 "$BUNDLE" | grep -Eq '^META-INF/[^/]+\.(RSA|DSA|EC)$'; then
+            echo 'Unexpected signed AAB; refusing to replace signing identity'; exit 1
+          fi
+      - name: Sign original Play certificate and verify exact SHA1
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$KEY_B64" && test -n "$KEY_PASS"
+          umask 077
+          KEY="$RUNNER_TEMP/rivosticker-203-original.p12"
+          printf '%s' "$KEY_B64" | base64 --decode > "$KEY"
+          chmod 600 "$KEY"
+          keytool -list -v -keystore "$KEY" -storetype PKCS12 -storepass:env KEY_PASS -alias key0 |
+            grep -F "SHA1: $EXPECTED_CERT"
+          jarsigner -keystore "$KEY" -storetype PKCS12 -storepass:env KEY_PASS -keypass:env KEY_PASS \
+            -sigalg SHA256withRSA -digestalg SHA-256 -signedjar \
+            signed/RivoSticker-2.0.3-code12-ORIGINAL-KEY-SIGNED.aab \
+            incoming/RivoSticker-2.0.3-code12-UNSIGNED.aab key0
+          jarsigner -verify signed/RivoSticker-2.0.3-code12-ORIGINAL-KEY-SIGNED.aab > "$RUNNER_TEMP/verify.txt" 2>&1
+          grep -F 'jar verified' "$RUNNER_TEMP/verify.txt"
+          keytool -printcert -jarfile signed/RivoSticker-2.0.3-code12-ORIGINAL-KEY-SIGNED.aab |
+            grep -F "SHA1: $EXPECTED_CERT"
+          cp incoming/SOURCE-IDENTITY.txt signed/SOURCE-IDENTITY.txt
+          printf '%s\n' 'ORIGINAL_PLAY_UPLOAD_CERT_VERIFIED=TRUE' 'AAB_JARSIGNER_VERIFIED=TRUE' >> signed/SOURCE-IDENTITY.txt
+          (cd signed && sha256sum RivoSticker-2.0.3-code12-ORIGINAL-KEY-SIGNED.aab > SHA256SUMS.txt)
+      - name: Publish signed candidate to central private GitHub Release only
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$SIGNED_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Signed release already exists; do not overwrite'; exit 1
+          fi
+          gh release create "$SIGNED_TAG" \
+            signed/RivoSticker-2.0.3-code12-ORIGINAL-KEY-SIGNED.aab \
+            signed/SOURCE-IDENTITY.txt signed/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title 'RivoSticker 2.0.3 code12 - original-key Play candidate' \
+            --notes 'Original Play upload certificate verified; Google Play upload and English artwork require separate approval gates.'
+          echo 'RIVOSTICKER_CODE12_ORIGINAL_UPLOAD_KEY_SIGNED=TRUE' >> "$GITHUB_STEP_SUMMARY"
+      - name: Destroy temporary key material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/rivosticker-203-original.p12" "$RUNNER_TEMP/verify.txt"
