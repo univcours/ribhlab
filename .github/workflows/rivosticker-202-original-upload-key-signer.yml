@@ -1,0 +1,83 @@
+name: RivoSticker 2.0.2 code11 - original upload key signer
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: rivosticker-202-code11-original-sign
+  cancel-in-progress: false
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      KEY_B64: ${{ secrets.RIVO_CORRECT_KEYSTORE_BASE64 }}
+      KEY_PASS: ${{ secrets.RIVO_CORRECT_KEY_PASSWORD }}
+      EXPECTED_SHA256: 92661d22c68c148ea64c93300a8a6a69f7f2cc721dcfd76f1d9360b2dfcbd182
+      EXPECTED_UPLOAD_SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E
+      UNSIGNED_TAG: rivosticker-v2.0.2-code11-unsigned-verified
+      SIGNED_TAG: rivosticker-v2.0.2-code11-original-key-signed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Fetch and verify exact AAB from local certified release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p incoming signed
+          gh release download "$UNSIGNED_TAG" --repo "$GITHUB_REPOSITORY" --dir incoming
+          BUNDLE=incoming/RivoSticker-2.0.2-code11-UNSIGNED.aab
+          test -s "$BUNDLE"
+          echo "$EXPECTED_SHA256  $BUNDLE" | sha256sum --check
+          (cd incoming && sha256sum --check SHA256SUMS.txt)
+          unzip -tqq "$BUNDLE"
+          unzip -Z1 "$BUNDLE" | grep -Fx 'base/manifest/AndroidManifest.xml'
+          if unzip -Z1 "$BUNDLE" | grep -Eq '^META-INF/[^/]+\.(RSA|DSA|EC)$'; then
+            echo 'Input already signed; refuse re-signing'; exit 1
+          fi
+          grep -Fx 'PACKAGE=com.ribhlab.rivosticker' incoming/SOURCE-IDENTITY.txt
+          grep -Fx 'VERSION_CODE=11' incoming/SOURCE-IDENTITY.txt
+          grep -Fx 'VERSION_NAME=2.0.2' incoming/SOURCE-IDENTITY.txt
+          grep -Fx "AAB_SHA256=$EXPECTED_SHA256" incoming/SOURCE-IDENTITY.txt
+      - name: Sign with original RivoScan upload key, verify pinned certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$KEY_B64" && test -n "$KEY_PASS"
+          umask 077
+          printf '%s' "$KEY_B64" | base64 --decode > "$RUNNER_TEMP/original-rivoscan.p12"
+          chmod 600 "$RUNNER_TEMP/original-rivoscan.p12"
+          keytool -list -v -storetype PKCS12 -keystore "$RUNNER_TEMP/original-rivoscan.p12" \
+            -storepass:env KEY_PASS -alias key0 | grep -F "SHA1: $EXPECTED_UPLOAD_SHA1"
+          cp incoming/RivoSticker-2.0.2-code11-UNSIGNED.aab \
+             signed/RivoSticker-2.0.2-code11-ORIGINAL-SIGNED.aab
+          jarsigner -keystore "$RUNNER_TEMP/original-rivoscan.p12" -storetype PKCS12 \
+            -storepass:env KEY_PASS -keypass:env KEY_PASS \
+            -sigalg SHA256withRSA -digestalg SHA-256 \
+            signed/RivoSticker-2.0.2-code11-ORIGINAL-SIGNED.aab key0
+          jarsigner -verify signed/RivoSticker-2.0.2-code11-ORIGINAL-SIGNED.aab \
+            > "$RUNNER_TEMP/verify.txt" 2>&1
+          grep -F 'jar verified' "$RUNNER_TEMP/verify.txt"
+          keytool -printcert -jarfile signed/RivoSticker-2.0.2-code11-ORIGINAL-SIGNED.aab \
+            | grep -F "SHA1: $EXPECTED_UPLOAD_SHA1"
+          (cd signed && sha256sum RivoSticker-2.0.2-code11-ORIGINAL-SIGNED.aab > SHA256SUMS.txt)
+          cp incoming/SOURCE-IDENTITY.txt signed/
+      - name: Publish signed release candidate (not Play production yet)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$SIGNED_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Candidate already exists; refusing overwrite'; exit 1
+          fi
+          gh release create "$SIGNED_TAG" \
+            signed/RivoSticker-2.0.2-code11-ORIGINAL-SIGNED.aab \
+            signed/SHA256SUMS.txt signed/SOURCE-IDENTITY.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --title 'RivoSticker 2.0.2 code11 original-key Play candidate' \
+            --notes 'Code 11 original Play upload certificate verified. Google Play submission separate.'
+          echo 'ORIGINAL_SIGNED_CODE11=TRUE' >> "$GITHUB_STEP_SUMMARY"
+      - name: Destroy temporary signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/original-rivoscan.p12" "$RUNNER_TEMP/verify.txt"
