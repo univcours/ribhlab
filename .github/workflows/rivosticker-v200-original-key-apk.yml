@@ -1,0 +1,115 @@
+name: RivoSticker 2.0.0 - original key APK
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rivosticker-v200-original-key-apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: rivosticker-v200-original-key
+  cancel-in-progress: true
+jobs:
+  signed-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_SHA: 8f4d8ddb18908053eaba8b278022a1b45920e2a4
+      EXPECTED_SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E
+    steps:
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Fetch exact source archive from restricted draft
+        run: |
+          set -euo pipefail
+          mkdir -p incoming source
+          for i in $(seq 1 120); do
+            gh api "repos/$GITHUB_REPOSITORY/releases/463813234" > "$RUNNER_TEMP/staging.json"
+            if jq -e '.draft == true and any(.assets[]; .name=="RivoSticker-2.0.0-source.zip" and .state=="uploaded")' "$RUNNER_TEMP/staging.json" >/dev/null; then break; fi
+            if [ "$i" = 120 ]; then echo 'Exact source archive not uploaded'; exit 1; fi
+            sleep 10
+          done
+          asset="$(jq -er '.assets[] | select(.name=="RivoSticker-2.0.0-source.zip" and .state=="uploaded") | .id' "$RUNNER_TEMP/staging.json")"
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > incoming/source.zip
+          echo 'dc6257f8c84d2c92601c9981e3b97b0d9d0a990a12668e25515de6740538eb18  incoming/source.zip' | sha256sum --check
+          python3 - <<'PY'
+          import zipfile,os
+          with zipfile.ZipFile('incoming/source.zip') as z:
+              assert z.comment.decode().strip()==os.environ['SOURCE_SHA'], 'Source archive commit mismatch'
+              z.extractall('source')
+          PY
+          grep -F 'versionCode = 9' source/app/build.gradle.kts
+          grep -F 'versionName = "2.0.0"' source/app/build.gradle.kts
+      - name: Install SDK and restore verified Gradle wrapper
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+          cd source
+          curl --fail --location --retry 3 --output gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.13.0/gradle/wrapper/gradle-wrapper.jar
+          echo '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  gradle/wrapper/gradle-wrapper.jar' | sha256sum --check
+          sed -i 's/\r$//' gradlew
+          chmod +x gradlew
+          bash -n gradlew
+      - name: Build exact pinned source in GitHub
+        run: |
+          set -euo pipefail
+          cd source
+          bash ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:bundleRelease
+          cd ..
+          cp source/app/build/outputs/apk/release/app-release-unsigned.apk incoming/RivoSticker-2.0.0-UNSIGNED.apk
+          cp source/app/build/outputs/bundle/release/app-release.aab incoming/RivoSticker-2.0.0-UNSIGNED.aab
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          "$TOOLS/aapt" dump badging incoming/RivoSticker-2.0.0-UNSIGNED.apk > "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='com.ribhlab.rivosticker' versionCode='9' versionName='2.0.0'" "$RUNNER_TEMP/badging.txt"
+          ! grep -q application-debuggable "$RUNNER_TEMP/badging.txt"
+          if "$TOOLS/apksigner" verify incoming/RivoSticker-2.0.0-UNSIGNED.apk >/dev/null 2>&1; then exit 1; fi
+          unzip -Z1 incoming/RivoSticker-2.0.0-UNSIGNED.aab > "$RUNNER_TEMP/aab-entries.txt"
+          if grep -E '^META-INF/[^/]+\.(RSA|DSA|EC)$' "$RUNNER_TEMP/aab-entries.txt"; then exit 1; fi
+          APK_SHA="$(sha256sum incoming/RivoSticker-2.0.0-UNSIGNED.apk | cut -d' ' -f1)"
+          AAB_SHA="$(sha256sum incoming/RivoSticker-2.0.0-UNSIGNED.aab | cut -d' ' -f1)"
+          printf '%s\n' 'PACKAGE=com.ribhlab.rivosticker' 'VERSION_CODE=9' 'VERSION_NAME=2.0.0' "SOURCE_BUILD_COMMIT=$SOURCE_SHA" "UNSIGNED_APK_SHA256=$APK_SHA" "UNSIGNED_AAB_SHA256=$AAB_SHA" > incoming/SOURCE-IDENTITY.txt
+      - name: Sign and verify original certificate
+        env:
+          KEY_B64: ${{ secrets.RIVO_CORRECT_KEYSTORE_BASE64 }}
+          KEY_PASS: ${{ secrets.RIVO_CORRECT_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$KEY_B64" && test -n "$KEY_PASS"
+          KEY="$RUNNER_TEMP/rivosticker-v200-original.p12"
+          trap 'rm -f "$KEY" "$RUNNER_TEMP/aligned.apk"' EXIT
+          printf '%s' "$KEY_B64" | base64 -d > "$KEY"
+          CERT="$(keytool -list -v -storetype PKCS12 -keystore "$KEY" -storepass:env KEY_PASS -alias key0)"
+          ACTUAL="$(printf '%s\n' "$CERT" | awk '$1=="SHA1:" {print $2; exit}')"
+          test "$ACTUAL" = "$EXPECTED_SHA1"
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          mkdir -p signed
+          "$TOOLS/zipalign" -P 16 -f 4 incoming/RivoSticker-2.0.0-UNSIGNED.apk "$RUNNER_TEMP/aligned.apk"
+          "$TOOLS/apksigner" sign --ks "$KEY" --ks-type PKCS12 --ks-key-alias key0 --ks-pass env:KEY_PASS --key-pass env:KEY_PASS --out signed/RivoSticker-2.0.0-RivoScan-SIGNED.apk "$RUNNER_TEMP/aligned.apk"
+          "$TOOLS/apksigner" verify --verbose --print-certs signed/RivoSticker-2.0.0-RivoScan-SIGNED.apk > "$RUNNER_TEMP/verified.txt"
+          EXPECTED_HEX="$(printf '%s' "$EXPECTED_SHA1" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          grep -iF "certificate SHA-1 digest: $EXPECTED_HEX" "$RUNNER_TEMP/verified.txt"
+          jarsigner -keystore "$KEY" -storetype PKCS12 -storepass:env KEY_PASS -keypass:env KEY_PASS -sigalg SHA256withRSA -digestalg SHA-256 -signedjar signed/RivoSticker-2.0.0-RivoScan-SIGNED.aab incoming/RivoSticker-2.0.0-UNSIGNED.aab key0
+          jarsigner -verify signed/RivoSticker-2.0.0-RivoScan-SIGNED.aab > "$RUNNER_TEMP/aab-verification.txt" 2>&1
+          grep -F 'jar verified' "$RUNNER_TEMP/aab-verification.txt"
+          keytool -printcert -jarfile signed/RivoSticker-2.0.0-RivoScan-SIGNED.aab | grep -F "SHA1: $EXPECTED_SHA1"
+          cp incoming/SOURCE-IDENTITY.txt signed/SOURCE-IDENTITY.txt
+          echo 'ORIGINAL_PLAY_UPLOAD_CERT_VERIFIED=TRUE' >> signed/SOURCE-IDENTITY.txt
+          (cd signed && sha256sum *.apk *.aab > SHA256SUMS.txt)
+          echo "Original RivoScan upload certificate verified; source $SOURCE_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish only verified APK and checksum to existing GitHub distribution repository
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: rivosticker-v2.0.0-signed
+          name: RivoSticker Studio 2.0.0 - original RivoScan signed
+          prerelease: true
+          body: |
+            RivoSticker Studio 2.0.0 (versionCode 9), exact source 8f4d8dd.
+            Release APK signed with verified original RivoScan upload certificate. Google Play publication is separate.
+          files: |
+            signed/RivoSticker-2.0.0-RivoScan-SIGNED.apk
+            signed/RivoSticker-2.0.0-RivoScan-SIGNED.aab
+            signed/SOURCE-IDENTITY.txt
+            signed/SHA256SUMS.txt
+          fail_on_unmatched_files: true
