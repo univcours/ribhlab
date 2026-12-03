@@ -45,6 +45,8 @@ jobs:
           grep -Fx 'VERSION_CODE=12' incoming/SOURCE-IDENTITY.txt
           grep -Fx "SOURCE_COMMIT=$SOURCE_SHA" incoming/SOURCE-IDENTITY.txt
           grep -Fx 'REAL_ANDROID_QA=PASS' incoming/SOURCE-IDENTITY.txt
+          grep -Fx 'SAMSUNG_S22_ULTRA_QA_48_OF_48=PASS' incoming/SOURCE-IDENTITY.txt
+          grep -Fx 'SAMSUNG_GIF_EXPORT_TEST=PASS_UNDER_60_SECONDS' incoming/SOURCE-IDENTITY.txt
           unzip -tqq "$BUNDLE"
           unzip -Z1 "$BUNDLE" | grep -Fx 'base/manifest/AndroidManifest.xml'
           if unzip -Z1 "$BUNDLE" | grep -Eq '^META-INF/[^/]+\.(RSA|DSA|EC)$'; then
