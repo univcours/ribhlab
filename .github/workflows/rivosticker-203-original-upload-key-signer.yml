@@ -40,6 +40,9 @@ jobs:
           BUNDLE=incoming/RivoSticker-2.0.3-code12-UNSIGNED.aab
           test -s "$BUNDLE"
           (cd incoming && sha256sum --check SHA256SUMS.txt)
+          # PowerShell-created QA metadata uses CRLF; normalize the text copy
+          # before exact-line matching without weakening any identity checks.
+          sed -i 's/\r$//' incoming/SOURCE-IDENTITY.txt
           grep -Fx 'PACKAGE=com.ribhlab.rivosticker' incoming/SOURCE-IDENTITY.txt
           grep -Fx 'VERSION_NAME=2.0.3' incoming/SOURCE-IDENTITY.txt
           grep -Fx 'VERSION_CODE=12' incoming/SOURCE-IDENTITY.txt
