@@ -7,6 +7,7 @@ on:
       - 'ci/rivotalk-alpha21-onboarding-help.py'
       - 'ci/RivoWelcome21.kt'
       - 'ci/rivotalk21_first_run_qa.py'
+      - 'ci/rivotalk21_first_run_qa.py'
   workflow_dispatch:
 permissions:
   contents: read
