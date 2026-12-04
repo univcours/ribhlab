@@ -110,9 +110,8 @@ patch(screen,'''    LaunchedEffect(permitted,retryHost){
     }''')
 patch(screen,'            onHost={start(true)},\n            onJoin={start(false)},',
              '            onHost={createGroupEasy()},\n            onJoin={sheet="nearby"},')
-patch(screen,'            when(sheet){\n                "profile"->{',
-             '''            when(sheet){
-                "nearby"->{
+patch(screen,'                "profile"->{',
+             '''                "nearby"->{
                     RivoNearbyPicker19(onConnected={device->connectSelectedPhone(device)})
                 }
                 "profile"->{''')
