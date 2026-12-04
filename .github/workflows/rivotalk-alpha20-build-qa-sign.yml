@@ -134,6 +134,7 @@ jobs:
         api: [34, 35]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           repository: ribhlab/ribhlab.github.io
           path: store-tools
