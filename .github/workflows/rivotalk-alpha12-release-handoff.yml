@@ -1,0 +1,56 @@
+name: RivoTalk alpha12 verified signed AAB release handoff
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/rivotalk-alpha12-release-handoff.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  handoff:
+    if: github.head_ref == 'build/rivotalk-alpha12-wifi-20261130'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      SIGNED_BUILD_RUN: '46510979003'
+      SIGNED_SOURCE_SHA: '073055b8cb2edbfb77b6aa8d24fead579f00fec2'
+      AAB_SHA256: 'ba788df91fdd9b74494d40f8421b3271f9e59d9e9372860a966068810417a56d'
+      APK_SHA256: '42d810034c210f5d751e358322411d1862186a5ddecab8b70474657d5272f537'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Confirm exact successful isolated signed source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ACTUAL="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SIGNED_BUILD_RUN" --jq '.head_sha+"|"+.conclusion')"
+          test "$ACTUAL" = "$SIGNED_SOURCE_SHA|success"
+          mkdir -p signed
+          gh run download "$SIGNED_BUILD_RUN" --repo "$GITHUB_REPOSITORY" --name RivoTalk-alpha12-APK-SIGNED --dir signed
+          test -s signed/RivoTalk-0.1.0-alpha12-RivoScan-SIGNED.apk
+          test -s signed/RivoTalk-0.1.0-alpha12-RivoScan-SIGNED.aab
+          printf '%s  %s\n' "$APK_SHA256" signed/RivoTalk-0.1.0-alpha12-RivoScan-SIGNED.apk | sha256sum -c
+          printf '%s  %s\n' "$AAB_SHA256" signed/RivoTalk-0.1.0-alpha12-RivoScan-SIGNED.aab | sha256sum -c
+          (cd signed && sha256sum -c SHA256SUMS.txt)
+          jarsigner -verify signed/*.aab | grep -F 'jar verified'
+          keytool -printcert -jarfile signed/*.aab | grep -F 'SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
+      - name: Store verified release binaries for publisher handoff
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG=rivotalk-alpha12-signed
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo '::error::Exact signed release tag already exists. Refusing overwrite.'
+            exit 1
+          fi
+          gh release create "$TAG" signed/*.apk signed/*.aab signed/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SIGNED_SOURCE_SHA" \
+            --prerelease \
+            --title 'RivoTalk alpha12 verified signed offline Bluetooth and Wi-Fi Direct build' \
+            --notes 'Signed APK/AAB for RivoTalk alpha12. Original upload certificate verified. Bluetooth reconnect, Wi-Fi Direct standby/failover, selectable audio routes, link quality and AdMob diagnostics. Play publication is a distinct action.'
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[].name'

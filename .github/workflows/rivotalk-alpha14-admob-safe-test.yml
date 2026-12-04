@@ -1,0 +1,94 @@
+name: RivoTalk alpha14 - isolated Google test interstitial on Samsung
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ci/rivotalk-alpha14-safe-interstitial-test.py'
+      - '.github/workflows/rivotalk-alpha14-admob-safe-test.yml'
+permissions:
+  contents: write
+jobs:
+  test-only-build:
+    if: github.head_ref == 'build/rivotalk-alpha12-wifi-20261130'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Restore exact verified isolated RivoTalk source
+        run: |
+          set -euo pipefail
+          base64 -d ci/rivotalk-alpha02-source.zip.b64 > "$RUNNER_TEMP/rivotalk.zip"
+          echo "3a045cfea773c29cf413d9d49baac30ee41836281631e44543badac87a2603db  $RUNNER_TEMP/rivotalk.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/rivotalk.zip" -d "$RUNNER_TEMP"
+          test -f "$RUNNER_TEMP/RivoTalk/app/build.gradle.kts"
+      - name: Prepare Android SDK and restore production source patches through Alpha14
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" 'platforms;android-36' 'build-tools;36.0.0'
+          python3 ci/rivotalk-ads-patch.py "$RUNNER_TEMP/RivoTalk"
+          python3 ci/rivotalk-alpha04-policy.py "$RUNNER_TEMP/RivoTalk"
+          python3 ci/rivotalk-alpha05-audio.py "$RUNNER_TEMP/RivoTalk"
+          python3 ci/rivotalk-alpha06-radio.py "$RUNNER_TEMP/RivoTalk"
+          cp ci/RivoAds.kt "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoAds.kt"
+          python3 ci/rivotalk-alpha07-hardware.py "$RUNNER_TEMP/RivoTalk"
+          python3 ci/rivotalk-alpha08-ads.py "$RUNNER_TEMP/RivoTalk"
+          python3 ci/rivotalk-alpha09-reconnect.py "$RUNNER_TEMP/RivoTalk"
+          python3 ci/rivotalk-alpha10-output.py "$RUNNER_TEMP/RivoTalk"
+          python3 ci/rivotalk-alpha11-linkquality.py "$RUNNER_TEMP/RivoTalk"
+          python3 ci/rivotalk-alpha12-switch.py "$RUNNER_TEMP/RivoTalk"
+          python3 ci/rivotalk-alpha13-help.py "$RUNNER_TEMP/RivoTalk"
+          python3 ci/rivotalk-alpha14-r8-fragment.py "$RUNNER_TEMP/RivoTalk"
+          python3 ci/rivotalk-alpha14-workdb-fix.py "$RUNNER_TEMP/RivoTalk"
+          sed -i '/^dependencies {/a\    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")' "$RUNNER_TEMP/RivoTalk/app/build.gradle.kts"
+          python3 ci/rivotalk-alpha14-safe-interstitial-test.py "$RUNNER_TEMP/RivoTalk"
+          grep -F 'applicationIdSuffix = ".adtest"' "$RUNNER_TEMP/RivoTalk/app/build.gradle.kts"
+          grep -F 'ca-app-pub-3940256099942544/1033173712' "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoAds.kt"
+          grep -F 'RivoInterstitialTestActivity' "$RUNNER_TEMP/RivoTalk/app/src/main/AndroidManifest.xml"
+          test -f "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoHelpSheet13.kt"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+      - name: Compile and unit-test isolated app (debug only)
+        run: |
+          cd "$RUNNER_TEMP/RivoTalk"
+          gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - name: Verify exact isolated package and Android debuggable status
+        run: |
+          set -euo pipefail
+          APK="$RUNNER_TEMP/RivoTalk/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "name='com.ribhlab.rivotalk.adtest' versionCode='14'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -F '.RivoInterstitialTestActivity'
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK"
+          mkdir -p dist
+          cp "$APK" dist/RivoTalk-Alpha14-Interstitial-SAMPLE-TEST-ONLY.apk
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+          echo "RIVOTALK_ADTEST_ISOLATED_APP_READY=TRUE"
+      - name: Upload signed debug-only companion APK for physical device test
+        uses: actions/upload-artifact@v4
+        with:
+          name: RivoTalk-Alpha14-Google-SAMPLE-Interstitial-Test-APK
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Publish immutable test-only APK prerelease for remote authorized PC
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          TAG=rivotalk-alpha14-admob-sample-test-20261204
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Sample test release already exists; refuse overwrite'
+            exit 1
+          fi
+          gh release create "$TAG" dist/*.apk dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --prerelease \
+            --title 'RivoTalk alpha14 - separate test-only Google interstitial companion' \
+            --notes 'Debug APK with package com.ribhlab.rivotalk.adtest, official Google SAMPLE interstitial ads and a manual one-tap test screen. Does not update or replace Google Play production app.'
