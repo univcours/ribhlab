@@ -257,7 +257,7 @@ aa=audio.read_text(encoding="utf-8")
 assert 'RivoNearbyPicker19(onConnected={device->connectSelectedPhone(device)})' in ss
 assert 'onHost={createGroupEasy()}' in ss
 assert 'onJoin={sheet="nearby"}' in ss
-assert 'start(false)' in ss
+assert 'engine.join(name.trim().ifBlank{"Member"},device)' in ss
 assert 'RivoAdDock7(ads)' in ss
 assert 'balanceVoice(frame)' in aa
 assert 'MIC_DIRECTION_TOWARDS_USER' in aa
