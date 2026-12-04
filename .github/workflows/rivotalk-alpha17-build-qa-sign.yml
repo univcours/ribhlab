@@ -1,0 +1,217 @@
+name: RivoTalk alpha17 — revenue-friendly adaptive banner and natural-break interstitial QA
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/rivotalk-alpha17-build-qa-sign.yml'
+      - 'ci/rivotalk-alpha17-admob-natural-breaks.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rivotalk-alpha17-original-key-build
+  cancel-in-progress: false
+jobs:
+  build-sign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore pinned original source and reviewed patches through alpha17
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="$RUNNER_TEMP/rivotalk-alpha15-pinned"
+          mkdir -p "$BASE"
+          git fetch --depth=1 origin refs/tags/rivotalk-alpha15-interstitial-safe-signed
+          test "$(git rev-parse FETCH_HEAD)" = "512de6d872ae70780d52e9404d3c0478f8d460ef"
+          git archive FETCH_HEAD | tar -xf - -C "$BASE"
+          base64 -d "$BASE/ci/rivotalk-alpha02-source.zip.b64" > "$RUNNER_TEMP/rivotalk-source.zip"
+          echo "3a045cfea773c29cf413d9d49baac30ee41836281631e44543badac87a2603db  $RUNNER_TEMP/rivotalk-source.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/rivotalk-source.zip" -d "$RUNNER_TEMP"
+          test -f "$RUNNER_TEMP/RivoTalk/app/build.gradle.kts"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" 'platforms;android-36' 'build-tools;36.0.0'
+          python3 "$BASE/ci/rivotalk-ads-patch.py" "$RUNNER_TEMP/RivoTalk"
+          python3 "$BASE/ci/rivotalk-alpha04-policy.py" "$RUNNER_TEMP/RivoTalk"
+          python3 "$BASE/ci/rivotalk-alpha05-audio.py" "$RUNNER_TEMP/RivoTalk"
+          python3 "$BASE/ci/rivotalk-alpha06-radio.py" "$RUNNER_TEMP/RivoTalk"
+          cp "$BASE/ci/RivoAds.kt" "$RUNNER_TEMP/RivoTalk/app/src/main/java/com/ribhlab/rivotalk/RivoAds.kt"
+          for patch in alpha07-hardware alpha08-ads alpha09-reconnect alpha10-output alpha11-linkquality alpha12-switch alpha13-help alpha14-r8-fragment alpha14-workdb-fix alpha15-policy-safe-interstitial-frequency; do
+            python3 "$BASE/ci/rivotalk-$patch.py" "$RUNNER_TEMP/RivoTalk"
+          done
+          sed -i '/^dependencies {/a\    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")' "$RUNNER_TEMP/RivoTalk/app/build.gradle.kts"
+          python3 -m py_compile ci/rivotalk-alpha16-ui-permissions.py
+          python3 ci/rivotalk-alpha16-ui-permissions.py "$RUNNER_TEMP/RivoTalk"
+          python3 -m py_compile ci/rivotalk-alpha17-admob-natural-breaks.py
+          python3 ci/rivotalk-alpha17-admob-natural-breaks.py "$RUNNER_TEMP/RivoTalk"
+          APP="$RUNNER_TEMP/RivoTalk/app"
+          grep -F 'versionCode = 17' "$APP/build.gradle.kts"
+          grep -F 'versionName = "0.1.0-alpha17"' "$APP/build.gradle.kts"
+          grep -F 'selected=devices.firstOrNull{it.address==known}' "$APP/src/main/java/com/ribhlab/rivotalk/RivoRadioScreen.kt"
+          grep -F 'onProfile={sheet="profile"}' "$APP/src/main/java/com/ribhlab/rivotalk/RivoRadioScreen.kt"
+          grep -F 'onProfile,Modifier.fillMaxWidth()' "$APP/src/main/java/com/ribhlab/rivotalk/RivoRadioHardware.kt"
+          grep -F 'isAppearanceLightStatusBars=!dark' "$APP/src/main/java/com/ribhlab/rivotalk/MainActivity.kt"
+          grep -F -- '-keep class androidx.work.impl.WorkDatabase_Impl { *; }' "$APP/proguard-rules.pro"
+          grep -F 'getCurrentOrientationAnchoredAdaptiveBannerAdSize' "$APP/src/main/java/com/ribhlab/rivotalk/RivoAdDock.kt"
+          grep -F 'BANNER_IMPRESSION' "$APP/src/main/java/com/ribhlab/rivotalk/RivoAdDock.kt"
+          grep -F 'lastShown!=0L && now-lastShown<120_000L' "$APP/src/main/java/com/ribhlab/rivotalk/RivoAds.kt"
+          grep -F 'duration<20_000L' "$APP/src/main/java/com/ribhlab/rivotalk/RivoAds.kt"
+          echo 'RIVOTALK_ALPHA17_SOURCE_PATCHED_AND_CHECKED=TRUE'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+      - name: Android unit tests and optimized release APK/AAB
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/RivoTalk"
+          gradle --no-daemon :app:testDebugUnitTest :app:assembleRelease :app:bundleRelease
+          test -s app/build/outputs/mapping/release/mapping.txt
+          test -s app/build/outputs/bundle/release/app-release.aab
+          test -s app/build/outputs/apk/release/app-release-unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/release/app-release-unsigned.apk | grep -F "name='com.ribhlab.rivotalk' versionCode='17' versionName='0.1.0-alpha17'"
+      - name: Sign APK and AAB using the exact original Play upload key
+        shell: bash
+        env:
+          KEY_B64: ${{ secrets.RIVO_CORRECT_KEYSTORE_BASE64 }}
+          SIGN_PASS: ${{ secrets.RIVO_CORRECT_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KEY_B64" && test -n "$SIGN_PASS"
+          umask 077
+          KEY="$RUNNER_TEMP/rivotalk-original.p12"
+          trap 'rm -f "$KEY"' EXIT
+          printf '%s' "$KEY_B64" | base64 -d > "$KEY"
+          keytool -list -v -alias key0 -storetype PKCS12 -keystore "$KEY" -storepass:env SIGN_PASS | grep -F 'SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
+          mkdir -p signed
+          APP="$RUNNER_TEMP/RivoTalk/app"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$KEY" --ks-type PKCS12 --ks-key-alias key0 --ks-pass env:SIGN_PASS --key-pass env:SIGN_PASS \
+            --out signed/RivoTalk-0.1.0-alpha17-RivoScan-SIGNED.apk "$APP/build/outputs/apk/release/app-release-unsigned.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs signed/*.apk | grep -Fi 'e9b3e2779575ba08a91372fc3885eba01dd3e73e'
+          jarsigner -keystore "$KEY" -storetype PKCS12 -storepass:env SIGN_PASS -keypass:env SIGN_PASS \
+            -signedjar signed/RivoTalk-0.1.0-alpha17-RivoScan-SIGNED.aab "$APP/build/outputs/bundle/release/app-release.aab" key0
+          jarsigner -verify signed/RivoTalk-0.1.0-alpha17-RivoScan-SIGNED.aab
+          keytool -printcert -jarfile signed/*.aab | grep -F 'SHA1: E9:B3:E2:77:95:75:BA:08:A9:13:72:FC:38:85:EB:A0:1D:D3:E7:3E'
+          (cd signed && sha256sum *.apk *.aab > SHA256SUMS.txt)
+          echo 'RIVOTALK_ALPHA17_ORIGINAL_KEY_SIGNED=TRUE'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RivoTalk-alpha17-SIGNED
+          path: signed/
+          retention-days: 20
+          if-no-files-found: error
+  native-qa:
+    needs: build-sign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 35]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ribhlab/ribhlab.github.io
+          path: store-tools
+      - uses: actions/download-artifact@v4
+        with:
+          name: RivoTalk-alpha17-SIGNED
+          path: /tmp/rivotalk-alpha17-signed
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verify signed artifacts before any install
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd /tmp/rivotalk-alpha17-signed
+          sha256sum -c SHA256SUMS.txt
+          test -s RivoTalk-0.1.0-alpha17-RivoScan-SIGNED.apk
+          cp "$GITHUB_WORKSPACE/store-tools/tools/play-publisher/rivotalk015_deep_qa.py" /tmp/rivotalk-alpha17-qa.py
+          sed -i 's/versionCode=15/versionCode=17/' /tmp/rivotalk-alpha17-qa.py
+          grep -F 'versionCode=17' /tmp/rivotalk-alpha17-qa.py
+      - name: Enable KVM
+        run: |
+          test -c /dev/kvm
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Real Android API ${{ matrix.api }} emulator UI and crash checks
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          ram-size: 3072M
+          disk-size: 2048M
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          disable-animations: true
+          script: python3 /tmp/rivotalk-alpha17-qa.py --apk /tmp/rivotalk-alpha17-signed/RivoTalk-0.1.0-alpha17-RivoScan-SIGNED.apk --output /tmp/rivotalk-alpha17-ui-api${{ matrix.api }}
+      - name: Assert dedicated profile UI and settings are distinct
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          import os
+          path=Path("/tmp/rivotalk-alpha17-ui-api"+str(os.environ["QA_API"]))
+          for name, expected in [("profile-connections.xml", "Profile & connections"),("radio-settings.xml","Radio settings")]:
+              root=ET.parse(path/name).getroot()
+              labels=" ".join((e.attrib.get("text","")+" "+e.attrib.get("content-desc","")) for e in root.iter("node"))
+              assert expected in labels,(name,expected,labels[:500])
+          profile=(path/"profile-connections.xml").read_text()
+          assert "Paired Bluetooth devices" in profile,"Profile view must show paired-device selection"
+          print("ALPHA16_PROFILE_AND_SETTINGS_UI_DISTINCT=TRUE")
+          PY
+        env:
+          QA_API: ${{ matrix.api }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RivoTalk-alpha17-RealUI-API${{ matrix.api }}
+          path: /tmp/rivotalk-alpha17-ui-api${{ matrix.api }}/
+          retention-days: 20
+          if-no-files-found: warn
+  release:
+    needs: [build-sign, native-qa]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: RivoTalk-alpha17-SIGNED
+          path: signed
+      - name: Publish immutable signed GitHub prerelease ONLY after both QA jobs pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd signed
+          sha256sum -c SHA256SUMS.txt
+          TAG=rivotalk-alpha17-monetization-safe-signed
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'An alpha17 release already exists; never overwrite signed assets.'
+            exit 1
+          fi
+          gh release create "$TAG" *.apk *.aab SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease \
+            --title 'RivoTalk alpha17 - anchored adaptive banner and natural-break interstitials' \
+            --notes 'Keep banner slot anchored on all radio states with responsive adaptive banner instead of width gate; preserve consent gating and logging. Interstitial only after a genuine group session lasting 20+ seconds, at most once per two minutes. Never on app launch/exit or active audio. Original signing, help, Bluetooth and Wi-Fi retained. Signed APK passed emulator QA. No Play upload in this builder.'
+          echo 'RIVOTALK_ALPHA17_SIGNED_RELEASE_AFTER_QA=TRUE'
