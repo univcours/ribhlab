@@ -45,7 +45,7 @@ exact(help_sheet,
             onClick = onShowIntro,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Icon(Icons.Rounded.PlayCircleOutline, contentDescription = null)
+            Icon(Icons.Rounded.HelpOutline, contentDescription = null)
             Spacer(Modifier.width(10.dp))
             Text(stringResource(R.string.welcome21_show_again))
         }
