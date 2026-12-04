@@ -45,10 +45,10 @@ for locale, text in {
     },
     "values-fr":{
         "update_required_title":"Mise à jour obligatoire",
-        "update_required_message":"Une nouvelle version de RivoTalk est disponible sur Google Play. Mettez à jour pour utiliser l'application en ligne. Le talkie-walkie reste accessible hors connexion.",
+        "update_required_message":"Une nouvelle version de RivoTalk est disponible sur Google Play. Mettez à jour pour utiliser l’application en ligne. Le talkie-walkie reste accessible hors connexion.",
         "update_now":"Mettre à jour",
         "update_open_play":"Ouvrir Google Play",
-        "update_close":"Fermer l'application",
+        "update_close":"Fermer l’application",
     },
     "values-ar":{
         "update_required_title":"تحديث إجباري",
