@@ -21,10 +21,20 @@ def adb(*args, check=True):
     return run.stdout
 
 def view(out,name):
-    adb("shell","uiautomator","dump","/sdcard/rivotalk20-window.xml")
-    raw=adb("exec-out","cat","/sdcard/rivotalk20-window.xml")
-    (out/(name+".xml")).write_text(raw,encoding="utf-8")
-    return ET.fromstring(raw)
+    last_error = None
+    # Google ATD may still be settling after force-stop/start. The existing
+    # standard deep UI checker also retries UIAutomator dumps.
+    for attempt in range(5):
+        try:
+            adb("shell","uiautomator","dump","/sdcard/rivotalk20-window.xml")
+            raw=adb("exec-out","cat","/sdcard/rivotalk20-window.xml")
+            root=ET.fromstring(raw)
+            (out/(name+".xml")).write_text(raw,encoding="utf-8")
+            return root
+        except (RuntimeError, ET.ParseError) as error:
+            last_error=error
+            time.sleep(2 + attempt)
+    raise AssertionError("UI hierarchy did not stabilize: "+name) from last_error
 
 def click(root,label):
     parent={c:p for p in root.iter() for c in p}
