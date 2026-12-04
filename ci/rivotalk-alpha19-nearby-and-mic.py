@@ -242,12 +242,12 @@ for locale,dict_ in labels.items():
     path=strings/locale/"strings.xml"
     content=path.read_text(encoding="utf-8")
     markup=''.join(
-        '<string name="'+k+'">'+escape(v).replace("'",r"\\'")+'</string>'
+        '<string name="'+k+'">'+escape(v).replace("'",r"\'")+'</string>'
         for k,v in dict_.items()
     )
     assert content.count("</resources>")==1
     content=content.replace("</resources>",markup+"</resources>")
-    body=escape(help19[locale]).replace("'",r"\\'")
+    body=escape(help19[locale]).replace("'",r"\'")
     expr=r'(<string name="help13_join_body">).*?(</string>)'
     content,n=re.subn(expr,lambda m:m.group(1)+body+m.group(2),content)
     assert n==1,(locale,"help join")
